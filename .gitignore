@@ -1,3 +1,4 @@
 .vscode/settings.json
 ideas.md
 .vscode*
+/server/mini-idea

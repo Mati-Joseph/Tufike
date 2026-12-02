@@ -1,0 +1,121 @@
+destination_slug,visitor_category,age_group,amount,currency,season_tier,verification_status,notes,source_url,verified_at
+ngare-ndare-forest,citizen,adult,,KES,regular,unverified,Citizen adult conservation fee; verify via Ngare Ndare Forest Trust & eCitizen KFS,,
+ngare-ndare-forest,citizen,child,,KES,regular,unverified,Citizen child conservation fee; verify via Ngare Ndare Forest Trust & eCitizen KFS,,
+ngare-ndare-forest,resident,adult,,KES,regular,unverified,Resident adult conservation fee; verify via Ngare Ndare Forest Trust & eCitizen KFS,,
+ngare-ndare-forest,resident,child,,KES,regular,unverified,Resident child conservation fee; verify via Ngare Ndare Forest Trust & eCitizen KFS,,
+ngare-ndare-forest,non_resident,adult,,USD,regular,unverified,Non-resident adult conservation fee; verify via Ngare Ndare Forest Trust,,
+ngare-ndare-forest,non_resident,child,,USD,regular,unverified,Non-resident child conservation fee; verify via Ngare Ndare Forest Trust,,
+aberdares-table-mountain-seven-ponds,citizen,adult,,KES,regular,unverified,Citizen adult park/forest fee; verify via eCitizen KWS / KFS,,
+aberdares-table-mountain-seven-ponds,citizen,child,,KES,regular,unverified,Citizen child park/forest fee; verify via eCitizen KWS / KFS,,
+aberdares-table-mountain-seven-ponds,resident,adult,,KES,regular,unverified,Resident adult park/forest fee; verify via eCitizen KWS / KFS,,
+aberdares-table-mountain-seven-ponds,resident,child,,KES,regular,unverified,Resident child park/forest fee; verify via eCitizen KWS / KFS,,
+aberdares-table-mountain-seven-ponds,non_resident,adult,,USD,regular,unverified,Non-resident adult park/forest fee; verify via eCitizen KWS / KFS,,
+aberdares-table-mountain-seven-ponds,non_resident,child,,USD,regular,unverified,Non-resident child park/forest fee; verify via eCitizen KWS / KFS,,
+mlango-pool-kirinyaga,citizen,adult,,KES,regular,unverified,Citizen adult community conservation fee; verify with local CFA,,
+mlango-pool-kirinyaga,citizen,child,,KES,regular,unverified,Citizen child community conservation fee; verify with local CFA,,
+mlango-pool-kirinyaga,resident,adult,,KES,regular,unverified,Resident adult community conservation fee; verify with local CFA,,
+mlango-pool-kirinyaga,resident,child,,KES,regular,unverified,Resident child community conservation fee; verify with local CFA,,
+mlango-pool-kirinyaga,non_resident,adult,,USD,regular,unverified,Non-resident adult community conservation fee; verify with local CFA,,
+mlango-pool-kirinyaga,non_resident,child,,USD,regular,unverified,Non-resident child community conservation fee; verify with local CFA,,
+mt-longonot-national-park,citizen,adult,500.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+mt-longonot-national-park,citizen,child,250.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+mt-longonot-national-park,resident,adult,675.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+mt-longonot-national-park,resident,child,350.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+mt-longonot-national-park,non_resident,adult,50.00,USD,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+mt-longonot-national-park,non_resident,child,25.00,USD,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+zaina-falls-nyeri,citizen,adult,,KES,regular,unverified,Citizen adult forest entry fee; verify via eCitizen KFS portal,,
+zaina-falls-nyeri,citizen,child,,KES,regular,unverified,Citizen child forest entry fee; verify via eCitizen KFS portal,,
+zaina-falls-nyeri,resident,adult,,KES,regular,unverified,Resident adult forest entry fee; verify via eCitizen KFS portal,,
+zaina-falls-nyeri,resident,child,,KES,regular,unverified,Resident child forest entry fee; verify via eCitizen KFS portal,,
+zaina-falls-nyeri,non_resident,adult,,USD,regular,unverified,Non-resident adult forest entry fee; verify via eCitizen KFS portal,,
+zaina-falls-nyeri,non_resident,child,,USD,regular,unverified,Non-resident child forest entry fee; verify via eCitizen KFS portal,,
+zuti-forest-gatongo-waterfalls,citizen,adult,,KES,regular,unverified,Citizen adult forest entry & CFA fee; verify via eCitizen KFS,,
+zuti-forest-gatongo-waterfalls,citizen,child,,KES,regular,unverified,Citizen child forest entry & CFA fee; verify via eCitizen KFS,,
+zuti-forest-gatongo-waterfalls,resident,adult,,KES,regular,unverified,Resident adult forest entry & CFA fee; verify via eCitizen KFS,,
+zuti-forest-gatongo-waterfalls,resident,child,,KES,regular,unverified,Resident child forest entry & CFA fee; verify via eCitizen KFS,,
+zuti-forest-gatongo-waterfalls,non_resident,adult,,USD,regular,unverified,Non-resident adult forest entry & CFA fee; verify via eCitizen KFS,,
+zuti-forest-gatongo-waterfalls,non_resident,child,,USD,regular,unverified,Non-resident child forest entry & CFA fee; verify via eCitizen KFS,,
+kahunira-forest,citizen,adult,,KES,regular,unverified,Citizen adult forest entry fee; verify via eCitizen KFS portal,,
+kahunira-forest,citizen,child,,KES,regular,unverified,Citizen child forest entry fee; verify via eCitizen KFS portal,,
+kahunira-forest,resident,adult,,KES,regular,unverified,Resident adult forest entry fee; verify via eCitizen KFS portal,,
+kahunira-forest,resident,child,,KES,regular,unverified,Resident child forest entry fee; verify via eCitizen KFS portal,,
+kahunira-forest,non_resident,adult,,USD,regular,unverified,Non-resident adult forest entry fee; verify via eCitizen KFS portal,,
+kahunira-forest,non_resident,child,,USD,regular,unverified,Non-resident child forest entry fee; verify via eCitizen KFS portal,,
+karweti-falls,citizen,adult,,KES,regular,unverified,Citizen adult trail & waterfall entry fee; verify locally at gate,,
+karweti-falls,citizen,child,,KES,regular,unverified,Citizen child trail & waterfall entry fee; verify locally at gate,,
+karweti-falls,resident,adult,,KES,regular,unverified,Resident adult trail & waterfall entry fee; verify locally at gate,,
+karweti-falls,resident,child,,KES,regular,unverified,Resident child trail & waterfall entry fee; verify locally at gate,,
+karweti-falls,non_resident,adult,,USD,regular,unverified,Non-resident adult trail & waterfall entry fee; verify locally at gate,,
+karweti-falls,non_resident,child,,USD,regular,unverified,Non-resident child trail & waterfall entry fee; verify locally at gate,,
+kangere-falls,citizen,adult,,KES,regular,unverified,Citizen adult community waterfall entry fee; verify locally with guide,,
+kangere-falls,citizen,child,,KES,regular,unverified,Citizen child community waterfall entry fee; verify locally with guide,,
+kangere-falls,resident,adult,,KES,regular,unverified,Resident adult community waterfall entry fee; verify locally with guide,,
+kangere-falls,resident,child,,KES,regular,unverified,Resident child community waterfall entry fee; verify locally with guide,,
+kangere-falls,non_resident,adult,,USD,regular,unverified,Non-resident adult community waterfall entry fee; verify locally with guide,,
+kangere-falls,non_resident,child,,USD,regular,unverified,Non-resident child community waterfall entry fee; verify locally with guide,,
+tigoni-tea-farms,citizen,adult,,KES,regular,unverified,Citizen adult trail / farm access fee; verify with private estate,,
+tigoni-tea-farms,citizen,child,,KES,regular,unverified,Citizen child trail / farm access fee; verify with private estate,,
+tigoni-tea-farms,resident,adult,,KES,regular,unverified,Resident adult trail / farm access fee; verify with private estate,,
+tigoni-tea-farms,resident,child,,KES,regular,unverified,Resident child trail / farm access fee; verify with private estate,,
+tigoni-tea-farms,non_resident,adult,,USD,regular,unverified,Non-resident adult trail / farm access fee; verify with private estate,,
+tigoni-tea-farms,non_resident,child,,USD,regular,unverified,Non-resident child trail / farm access fee; verify with private estate,,
+ragia-falls,citizen,adult,,KES,regular,unverified,Citizen adult forest entry fee; verify via eCitizen KFS portal,,
+ragia-falls,citizen,child,,KES,regular,unverified,Citizen child forest entry fee; verify via eCitizen KFS portal,,
+ragia-falls,resident,adult,,KES,regular,unverified,Resident adult forest entry fee; verify via eCitizen KFS portal,,
+ragia-falls,resident,child,,KES,regular,unverified,Resident child forest entry fee; verify via eCitizen KFS portal,,
+ragia-falls,non_resident,adult,,USD,regular,unverified,Non-resident adult forest entry fee; verify via eCitizen KFS portal,,
+ragia-falls,non_resident,child,,USD,regular,unverified,Non-resident child forest entry fee; verify via eCitizen KFS portal,,
+gatamaiyu-forest,citizen,adult,,KES,regular,unverified,Citizen adult forest entry fee; verify via eCitizen KFS portal,,
+gatamaiyu-forest,citizen,child,,KES,regular,unverified,Citizen child forest entry fee; verify via eCitizen KFS portal,,
+gatamaiyu-forest,resident,adult,,KES,regular,unverified,Resident adult forest entry fee; verify via eCitizen KFS portal,,
+gatamaiyu-forest,resident,child,,KES,regular,unverified,Resident child forest entry fee; verify via eCitizen KFS portal,,
+gatamaiyu-forest,non_resident,adult,,USD,regular,unverified,Non-resident adult forest entry fee; verify via eCitizen KFS portal,,
+gatamaiyu-forest,non_resident,child,,USD,regular,unverified,Non-resident child forest entry fee; verify via eCitizen KFS portal,,
+ngine-kabia-kirinyaga,citizen,adult,,KES,regular,unverified,Citizen adult community conservation fee; verify locally with guide,,
+ngine-kabia-kirinyaga,citizen,child,,KES,regular,unverified,Citizen child community conservation fee; verify locally with guide,,
+ngine-kabia-kirinyaga,resident,adult,,KES,regular,unverified,Resident adult community conservation fee; verify locally with guide,,
+ngine-kabia-kirinyaga,resident,child,,KES,regular,unverified,Resident child community conservation fee; verify locally with guide,,
+ngine-kabia-kirinyaga,non_resident,adult,,USD,regular,unverified,Non-resident adult community conservation fee; verify locally with guide,,
+ngine-kabia-kirinyaga,non_resident,child,,USD,regular,unverified,Non-resident child community conservation fee; verify locally with guide,,
+aberdare-national-park,citizen,adult,800.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+aberdare-national-park,citizen,child,500.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+aberdare-national-park,resident,adult,"1,100.00",KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+aberdare-national-park,resident,child,675.00,KES,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+aberdare-national-park,non_resident,adult,70.00,USD,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+aberdare-national-park,non_resident,child,40.00,USD,regular,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+ngong-hills-forest-reserve,citizen,adult,,KES,regular,unverified,Citizen adult forest reserve entrance fee; verify via eCitizen KFS portal,,
+ngong-hills-forest-reserve,citizen,child,,KES,regular,unverified,Citizen child forest reserve entrance fee; verify via eCitizen KFS portal,,
+ngong-hills-forest-reserve,resident,adult,,KES,regular,unverified,Resident adult forest reserve entrance fee; verify via eCitizen KFS portal,,
+ngong-hills-forest-reserve,resident,child,,KES,regular,unverified,Resident child forest reserve entrance fee; verify via eCitizen KFS portal,,
+ngong-hills-forest-reserve,non_resident,adult,,USD,regular,unverified,Non-resident adult forest reserve entrance fee; verify via eCitizen KFS portal,,
+ngong-hills-forest-reserve,non_resident,child,,USD,regular,unverified,Non-resident child forest reserve entrance fee; verify via eCitizen KFS portal,,
+kerugoya,citizen,adult,,KES,regular,unverified,Citizen adult municipal trail access fee; verify locally,,
+kerugoya,citizen,child,,KES,regular,unverified,Citizen child municipal trail access fee; verify locally,,
+kerugoya,resident,adult,,KES,regular,unverified,Resident adult municipal trail access fee; verify locally,,
+kerugoya,resident,child,,KES,regular,unverified,Resident child municipal trail access fee; verify locally,,
+kerugoya,non_resident,adult,,USD,regular,unverified,Non-resident adult municipal trail access fee; verify locally,,
+kerugoya,non_resident,child,,USD,regular,unverified,Non-resident child municipal trail access fee; verify locally,,
+trasha-falls,citizen,adult,,KES,regular,unverified,Citizen adult waterfall access fee; pending field confirmation of official gate,,
+trasha-falls,citizen,child,,KES,regular,unverified,Citizen child waterfall access fee; pending field confirmation of official gate,,
+trasha-falls,resident,adult,,KES,regular,unverified,Resident adult waterfall access fee; pending field confirmation of official gate,,
+trasha-falls,resident,child,,KES,regular,unverified,Resident child waterfall access fee; pending field confirmation of official gate,,
+trasha-falls,non_resident,adult,,USD,regular,unverified,Non-resident adult waterfall access fee; pending field confirmation of official gate,,
+trasha-falls,non_resident,child,,USD,regular,unverified,Non-resident child waterfall access fee; pending field confirmation of official gate,,
+kisite-mpunguti-marine-park,citizen,adult,500.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+kisite-mpunguti-marine-park,citizen,child,250.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+kisite-mpunguti-marine-park,resident,adult,675.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+kisite-mpunguti-marine-park,resident,child,350.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+kisite-mpunguti-marine-park,non_resident,adult,50.00,USD,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+kisite-mpunguti-marine-park,non_resident,child,25.00,USD,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+lake-nakuru-national-park,citizen,adult,"1,500.00",KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+lake-nakuru-national-park,citizen,child,750.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+lake-nakuru-national-park,resident,adult,"2,025.00",KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+lake-nakuru-national-park,resident,child,"1,050.00",KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+lake-nakuru-national-park,non_resident,adult,90.00,USD,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+lake-nakuru-national-park,non_resident,child,45.00,USD,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+nairobi-national-park,citizen,adult,"1,000.00",KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+nairobi-national-park,citizen,child,500.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+nairobi-national-park,resident,adult,"1,350.00",KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+nairobi-national-park,resident,child,675.00,KES,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+nairobi-national-park,non_resident,adult,80.00,USD,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02
+nairobi-national-park,non_resident,child,40.00,USD,all_year,verified,Official KWS conservation fee schedule 2025/2026,https://www.kws.go.ke/wp-content/uploads/2026/05/KWS-Conservation-Fee-October-2025.pdf,2026-12-02

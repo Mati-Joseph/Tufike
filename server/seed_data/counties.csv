@@ -1,0 +1,48 @@
+code,slug,name,region,capital,lat,lng
+001,mombasa,Mombasa,Coast,Mombasa,-4.0435,39.6682
+002,kwale,Kwale,Coast,Kwale,-4.1744,39.4606
+003,kilifi,Kilifi,Coast,Kilifi,-3.6305,39.8499
+004,tana-river,Tana River,Coast,Hola,-1.5000,40.0333
+005,lamu,Lamu,Coast,Lamu,-2.2686,40.9006
+006,taita-taveta,Taita-Taveta,Coast,Mwatate,-3.5043,38.3772
+007,garissa,Garissa,North Eastern,Garissa,-0.4536,39.6461
+008,wajir,Wajir,North Eastern,Wajir,1.7471,40.0573
+009,mandera,Mandera,North Eastern,Mandera,3.9373,41.8569
+010,marsabit,Marsabit,Eastern,Marsabit,2.3347,37.9900
+011,isiolo,Isiolo,Eastern,Isiolo,0.3546,37.5822
+012,meru,Meru,Eastern,Meru,0.0463,37.6559
+013,tharaka-nithi,Tharaka-Nithi,Eastern,Kathwana,-0.2970,37.8687
+014,embu,Embu,Eastern,Embu,-0.5388,37.4596
+015,kitui,Kitui,Eastern,Kitui,-1.3683,38.0106
+016,machakos,Machakos,Eastern,Machakos,-1.5177,37.2634
+017,makueni,Makueni,Eastern,Wote,-1.7808,37.6288
+018,nyandarua,Nyandarua,Central,Ol Kalou,-0.2731,36.3792
+019,nyeri,Nyeri,Central,Nyeri,-0.4201,36.9476
+020,kirinyaga,Kirinyaga,Central,Kerugoya,-0.4989,37.2803
+021,muranga,Murang'a,Central,Murang'a,-0.7210,37.1526
+022,kiambu,Kiambu,Central,Kiambu,-1.1714,36.8356
+023,turkana,Turkana,Rift Valley,Lodwar,3.1191,35.5973
+024,west-pokot,West Pokot,Rift Valley,Kapenguria,1.2389,35.1119
+025,samburu,Samburu,Rift Valley,Maralal,1.0968,36.6980
+026,trans-nzoia,Trans Nzoia,Rift Valley,Kitale,1.0157,35.0062
+027,uasin-gishu,Uasin Gishu,Rift Valley,Eldoret,0.5143,35.2698
+028,elgeyo-marakwet,Elgeyo-Marakwet,Rift Valley,Iten,0.6730,35.5082
+029,nandi,Nandi,Rift Valley,Kapsabet,0.2030,35.1050
+030,baringo,Baringo,Rift Valley,Kabarnet,0.5819,35.7430
+031,laikipia,Laikipia,Rift Valley,Nanyuki,0.0167,37.0722
+032,nakuru,Nakuru,Rift Valley,Nakuru,-0.3031,36.0800
+033,narok,Narok,Rift Valley,Narok,-1.0833,35.8667
+034,kajiado,Kajiado,Rift Valley,Kajiado,-1.8500,36.7833
+035,kericho,Kericho,Rift Valley,Kericho,-0.3689,35.2863
+036,bomet,Bomet,Rift Valley,Bomet,-0.7813,35.3416
+037,kakamega,Kakamega,Western,Kakamega,0.2827,34.7519
+038,vihiga,Vihiga,Western,Mbale,0.0818,34.7224
+039,bungoma,Bungoma,Western,Bungoma,0.5695,34.5584
+040,busia,Busia,Western,Busia,0.4608,34.1115
+041,siaya,Siaya,Nyanza,Siaya,0.0607,34.2878
+042,kisumu,Kisumu,Nyanza,Kisumu,-0.0917,34.7680
+043,homa-bay,Homa Bay,Nyanza,Homa Bay,-0.5273,34.4571
+044,migori,Migori,Nyanza,Migori,-1.0634,34.4731
+045,kisii,Kisii,Nyanza,Kisii,-0.6817,34.7717
+046,nyamira,Nyamira,Nyanza,Nyamira,-0.5633,34.9358
+047,nairobi,Nairobi,Nairobi,Nairobi,-1.2921,36.8219

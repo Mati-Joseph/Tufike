@@ -12,7 +12,6 @@ ENV/
 
 # Environment variables and secrets
 .env
-.flaskenv
 .env.*
 !.env.example
 

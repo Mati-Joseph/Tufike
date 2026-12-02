@@ -7,6 +7,8 @@ def create_app(config_name=None):
     env = config_name or os.getenv("FLASK_ENV", "development")
     app = Flask(__name__)
     app.config.from_object(CONFIG_MAP.get(env, CONFIG_MAP["development"]))
+    if env == "production" and app.config["SECRET_KEY"] in ("", "dev-secret-change-me"):
+        raise RuntimeError("SECRET_KEY must be set in production")
 
     @app.get("/health")
     def health():
@@ -15,7 +17,6 @@ def create_app(config_name=None):
                 {
                     "status": "ok",
                     "service": "tufike-api",
-                    "env": env,  # why should I expose the env ?
                 }
             ),
             200,

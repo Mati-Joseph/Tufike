@@ -8,7 +8,7 @@ export default function App() {
   useEffect(() => {
     fetch(`${apiUrl}/health`)
       .then((r) => r.json())
-      .then((data) => setHealth(`${data.status} (${data.env})`))
+      .then((data) => setHealth(data.status))
       .catch(() => setHealth("unreachable"));
   }, [apiUrl]);
 

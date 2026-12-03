@@ -8,6 +8,7 @@ flask = "*"
 python-dotenv = "*"
 gunicorn = "*"
 pytest = "*"
+flask-cors = "*"
 
 [dev-packages]
 

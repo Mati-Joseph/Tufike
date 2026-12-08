@@ -3,6 +3,8 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 
+from routes_catalog import catalog_bp
+
 from config import CONFIG_MAP
 from extensions import db, limiter, migrate
 import models  # noqa: F401
@@ -17,6 +19,9 @@ def create_app(config_name=None):
     db.init_app(app)
     migrate.init_app(app, db)
     limiter.init_app(app)
+
+    # Register blueprints
+    app.register_blueprint(catalog_bp)
 
     if env == "production" and app.config["SECRET_KEY"] in ("", "dev-secret-change-me"):
         raise RuntimeError("SECRET_KEY must be set in production")

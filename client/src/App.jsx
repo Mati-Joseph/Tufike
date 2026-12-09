@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import "./App.css";
+import AuthPanel from "./components/AuthPanel";
 import DestinationDetail from "./components/DestinationDetail";
+import { useAuth } from "./context/useAuth";
 import {
   fetchCategories,
   fetchCounties,
   fetchDestinations,
 } from "./services/api";
+useAuth;
+AuthPanel;
 
 const INITIAL_FILTERS = {
   q: "",

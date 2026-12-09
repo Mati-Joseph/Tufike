@@ -10,6 +10,7 @@ from extensions import db, limiter, migrate
 import models  # noqa: F401
 from routes_auth import auth_bp
 from routes_catalog import catalog_bp
+from routes_guides_admin import guides_admin_bp
 
 jwt = JWTManager()
 
@@ -109,6 +110,7 @@ def create_app(config_name=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(catalog_bp)
     app.register_blueprint(trips_bp)
+    app.register_blueprint(guides_admin_bp)
 
     return app
 

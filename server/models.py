@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -404,3 +405,60 @@ class TripPitstop(db.Model):
 
     trip: Mapped["Trip"] = relationship("Trip", back_populates="trip_pitstops")
     pitstop: Mapped["Pitstop"] = relationship("Pitstop")
+
+
+VALID_GUIDE_STATUSES = ("pending", "published", "rejected")
+
+
+class GuidePost(db.Model):
+    __tablename__ = "guide_posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    author_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    destination_id: Mapped[int] = mapped_column(
+        ForeignKey("destinations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    guide_type: Mapped[str] = mapped_column(
+        String(48), nullable=False, default="itinerary"
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="pending", index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    author: Mapped["User"] = relationship("User")
+    destination: Mapped["Destination"] = relationship("Destination")
+
+
+class DestinationRating(db.Model):
+    __tablename__ = "destination_ratings"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "destination_id", name="uq_rating_user_destination"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    destination_id: Mapped[int] = mapped_column(
+        ForeignKey("destinations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    user: Mapped["User"] = relationship("User")
+    destination: Mapped["Destination"] = relationship("Destination")

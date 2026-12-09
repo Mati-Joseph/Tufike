@@ -80,6 +80,19 @@ body {
   color: var(--text-muted);
 }
 
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nav-user {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .main-content {
   padding: 1.5rem 1rem 3rem;
   flex: 1;

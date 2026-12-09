@@ -2,6 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/useAuth";
 import { api, fetchDestinations } from "../services/api";
 
+async function fetchGuidesSnapshot(isAdmin) {
+  const [guidesRes, destData] = await Promise.all([
+    api.get("/api/v1/guides"),
+    fetchDestinations({ page: 1, per_page: 50 }),
+  ]);
+  let adminGuides = [];
+  if (isAdmin) {
+    const adminRes = await api.get("/api/v1/admin/guides");
+    adminGuides = adminRes.data?.data || [];
+  }
+  return {
+    guides: guidesRes.data?.data || [],
+    destItems: destData.items || [],
+    adminGuides,
+  };
+}
+
 export default function GuidesAndAdminPanel() {
   const { isAuthenticated, user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -21,52 +38,33 @@ export default function GuidesAndAdminPanel() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const applySnapshot = useCallback((snapshot) => {
+    setGuides(snapshot.guides);
+    setDestinations(snapshot.destItems);
+    setAdminGuides(snapshot.adminGuides);
+    if (snapshot.destItems.length > 0) {
+      const firstId = String(snapshot.destItems[0].id);
+      setDestId((prev) => prev || firstId);
+      setRatingDestId((prev) => prev || firstId);
+    }
+  }, []);
+
   const loadData = useCallback(async () => {
     try {
-      const [guidesRes, destData] = await Promise.all([
-        api.get("/api/v1/guides"),
-        fetchDestinations({ page: 1, per_page: 50 }),
-      ]);
-      setGuides(guidesRes.data?.data || []);
-      const destItems = destData.items || [];
-      setDestinations(destItems);
-      if (destItems.length > 0) {
-        const firstId = String(destItems[0].id);
-        setDestId((prev) => prev || firstId);
-        setRatingDestId((prev) => prev || firstId);
-      }
-      if (isAdmin) {
-        const adminRes = await api.get("/api/v1/admin/guides");
-        setAdminGuides(adminRes.data?.data || []);
-      }
+      const snapshot = await fetchGuidesSnapshot(isAdmin);
+      applySnapshot(snapshot);
     } catch (err) {
       setError(err.message || "Failed to load guides.");
     }
-  }, [isAdmin]);
+  }, [applySnapshot, isAdmin]);
 
   useEffect(() => {
     let active = true;
 
     async function fetchPanelData() {
       try {
-        const [guidesRes, destData] = await Promise.all([
-          api.get("/api/v1/guides"),
-          fetchDestinations({ page: 1, per_page: 50 }),
-        ]);
-        if (!active) return;
-
-        setGuides(guidesRes.data?.data || []);
-        const destItems = destData.items || [];
-        setDestinations(destItems);
-        if (destItems.length > 0) {
-          const firstId = String(destItems[0].id);
-          setDestId((prev) => prev || firstId);
-          setRatingDestId((prev) => prev || firstId);
-        }
-        if (isAdmin) {
-          const adminRes = await api.get("/api/v1/admin/guides");
-          if (active) setAdminGuides(adminRes.data?.data || []);
-        }
+        const snapshot = await fetchGuidesSnapshot(isAdmin);
+        if (active) applySnapshot(snapshot);
       } catch (err) {
         if (active) setError(err.message || "Failed to load guides.");
       }
@@ -76,7 +74,7 @@ export default function GuidesAndAdminPanel() {
     return () => {
       active = false;
     };
-  }, [isAdmin]);
+  }, [applySnapshot, isAdmin]);
 
   async function handleCreateGuide(e) {
     e.preventDefault();

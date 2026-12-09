@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import "./App.css";
 import AuthPanel from "./components/AuthPanel";
 import DestinationDetail from "./components/DestinationDetail";
+import GuidesAndAdminPanel from "./components/GuidesAndAdminPanel";
+import ProtectedRoute from "./components/ProtectedRoute";
+import TripBuilder from "./components/TripBuilder";
 import { useAuth } from "./context/useAuth";
 import {
   fetchCategories,
   fetchCounties,
   fetchDestinations,
 } from "./services/api";
-useAuth;
-AuthPanel;
 
 const INITIAL_FILTERS = {
   q: "",
@@ -24,6 +25,8 @@ const INITIAL_FILTERS = {
 };
 
 export default function App() {
+  const { isAuthenticated, user, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState("catalog");
   const [counties, setCounties] = useState([]);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
@@ -56,7 +59,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (selectedId !== null) return;
+    if (activeTab !== "catalog" || selectedId !== null) return;
     let active = true;
 
     async function load() {
@@ -79,7 +82,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [filters, selectedId, retryTick]);
+  }, [activeTab, filters, selectedId, retryTick]);
 
   function updateFilter(key, value) {
     setLoading(true);
@@ -113,14 +116,81 @@ export default function App() {
             <p className="brand-kicker">Tufike · Kenya Trip Planner</p>
             <h1>Explore Destinations, Fees &amp; Routes</h1>
           </div>
-          <p className="header-note">
-            Filter by county, category, visitor tier, or budget
-          </p>
+          <nav className="site-nav" aria-label="Primary navigation">
+            <button
+              type="button"
+              className={
+                activeTab === "catalog" ? "btn-primary" : "btn-secondary"
+              }
+              onClick={() => {
+                if (activeTab !== "catalog" || selectedId !== null) {
+                  setLoading(true);
+                  setSelectedId(null);
+                  setActiveTab("catalog");
+                }
+              }}
+            >
+              Destinations
+            </button>
+            <button
+              type="button"
+              className={activeTab === "trips" ? "btn-primary" : "btn-secondary"}
+              onClick={() => setActiveTab("trips")}
+            >
+              Trip Builder
+            </button>
+            <button
+              type="button"
+              className={
+                activeTab === "guides" ? "btn-primary" : "btn-secondary"
+              }
+              onClick={() => setActiveTab("guides")}
+            >
+              Guides &amp; Admin
+            </button>
+            {isAuthenticated ? (
+              <div className="nav-user">
+                <span className="subtle-meta">
+                  {user?.full_name || user?.email}
+                  {user?.role === "admin" ? " (Admin)" : ""}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => logout()}
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={
+                  activeTab === "auth" ? "btn-primary" : "btn-secondary"
+                }
+                onClick={() => setActiveTab("auth")}
+              >
+                Sign In
+              </button>
+            )}
+          </nav>
         </div>
       </header>
 
       <main className="main-content">
-        {selectedId !== null ? (
+        {activeTab === "auth" && (
+          <AuthPanel onAuthenticated={() => setActiveTab("catalog")} />
+        )}
+        {activeTab === "trips" && (
+          <ProtectedRoute
+            fallback={<AuthPanel onAuthenticated={() => setActiveTab("trips")} />}
+          >
+            <TripBuilder />
+          </ProtectedRoute>
+        )}
+        {activeTab === "guides" && <GuidesAndAdminPanel />}
+        {activeTab === "catalog" &&
+          (selectedId !== null ? (
           <DestinationDetail
             destinationId={selectedId}
             onBack={handleBackToCatalog}
@@ -379,7 +449,7 @@ export default function App() {
               </>
             )}
           </>
-        )}
+        ))}
       </main>
     </div>
   );

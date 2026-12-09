@@ -224,3 +224,47 @@ class Pitstop(db.Model):
     )
 
     county: Mapped["County"] = relationship(back_populates="pitstops")
+
+
+VALID_ROLES = ("user", "guide", "admin")
+
+
+class User(db.Model):
+    __tablename__ = "users"
+
+    serialize_rules = ("-password_hash",)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(
+        String(180), unique=True, nullable=False, index=True
+    )
+    full_name: Mapped[str] = mapped_column(String(140), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="user")
+    privacy_consent: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    consent_timestamp: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    def to_safe_dict(self) -> dict:
+        excluded = {
+            rule.lstrip("-") for rule in self.serialize_rules if rule.startswith("-")
+        }
+        raw = {
+            "id": self.id,
+            "email": self.email,
+            "full_name": self.full_name,
+            "password_hash": self.password_hash,
+            "role": self.role,
+            "privacy_consent": self.privacy_consent,
+            "consent_timestamp": (
+                self.consent_timestamp.isoformat() if self.consent_timestamp else None
+            ),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+        return {k: v for k, v in raw.items() if k not in excluded}

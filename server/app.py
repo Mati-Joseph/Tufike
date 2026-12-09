@@ -3,6 +3,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from werkzeug.exceptions import HTTPException
+from routes_trips import trips_bp
 
 from config import CONFIG_MAP
 from extensions import db, limiter, migrate
@@ -107,6 +108,7 @@ def create_app(config_name=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(catalog_bp)
+    app.register_blueprint(trips_bp)
 
     return app
 

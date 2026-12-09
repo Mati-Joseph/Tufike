@@ -268,3 +268,139 @@ class User(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
         return {k: v for k, v in raw.items() if k not in excluded}
+
+
+class Trip(db.Model):
+    __tablename__ = "trips"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    destination_id: Mapped[int] = mapped_column(
+        ForeignKey("destinations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    start_date: Mapped[str] = mapped_column(String(32), nullable=False)
+    end_date: Mapped[str] = mapped_column(String(32), nullable=False)
+    visitor_category: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="citizen"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    owner: Mapped["User"] = relationship("User")
+    destination: Mapped["Destination"] = relationship("Destination")
+    members: Mapped[list["TripMember"]] = relationship(
+        "TripMember", back_populates="trip", cascade="all, delete-orphan"
+    )
+    invites: Mapped[list["Invite"]] = relationship(
+        "Invite", back_populates="trip", cascade="all, delete-orphan"
+    )
+    trip_activities: Mapped[list["TripActivity"]] = relationship(
+        "TripActivity", back_populates="trip", cascade="all, delete-orphan"
+    )
+    trip_pitstops: Mapped[list["TripPitstop"]] = relationship(
+        "TripPitstop", back_populates="trip", cascade="all, delete-orphan"
+    )
+
+
+class TripMember(db.Model):
+    __tablename__ = "trip_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    member_role: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="member"
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    trip: Mapped["Trip"] = relationship("Trip", back_populates="members")
+    user: Mapped["User"] = relationship("User")
+
+
+class Invite(db.Model):
+    __tablename__ = "trip_invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    email: Mapped[Optional[str]] = mapped_column(String(180), nullable=True)
+    token: Mapped[str] = mapped_column(
+        String(120), unique=True, nullable=False, index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    accepted_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    accepted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    trip: Mapped["Trip"] = relationship("Trip", back_populates="invites")
+
+
+class TripActivity(db.Model):
+    __tablename__ = "trip_activities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    activity_id: Mapped[int] = mapped_column(
+        ForeignKey("activities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    selected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    price_snapshot: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    currency: Mapped[str] = mapped_column(String(12), nullable=False, default="KES")
+
+    trip: Mapped["Trip"] = relationship("Trip", back_populates="trip_activities")
+    activity: Mapped["Activity"] = relationship("Activity")
+
+
+# class Pitstop(db.Model):
+#     __tablename__ = "pitstops"
+
+#     id: Mapped[int] = mapped_column(primary_key=True)
+#     route_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+#     name: Mapped[str] = mapped_column(String(160), nullable=False)
+#     county_id: Mapped[Optional[int]] = mapped_column(
+#         ForeignKey("counties.id", ondelete="SET NULL"), nullable=True
+#     )
+#     lat: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+#     lng: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+#     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+#     county: Mapped[Optional["County"]] = relationship("County")
+
+
+class TripPitstop(db.Model):
+    __tablename__ = "trip_pitstops"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pitstop_id: Mapped[int] = mapped_column(
+        ForeignKey("pitstops.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    selected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    trip: Mapped["Trip"] = relationship("Trip", back_populates="trip_pitstops")
+    pitstop: Mapped["Pitstop"] = relationship("Pitstop")

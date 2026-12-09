@@ -18,10 +18,11 @@ def normalize_db_url(raw_url: str) -> str:
 
 class BaseConfig:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", SECRET_KEY)
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or SECRET_KEY
     SQLALCHEMY_DATABASE_URI = normalize_db_url(os.getenv("DATABASE_URL", ""))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", str(1024 * 1024)))
     RATELIMIT_ENABLED = True
     CORS_ORIGINS = [
         o.strip()
@@ -38,7 +39,7 @@ class TestingConfig(BaseConfig):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     RATELIMIT_ENABLED = False
-    JWT_SECRET_KEY = "test-jwt-secret-key"
+    JWT_SECRET_KEY = "test-jwt-secret-key-at-least-32-bytes"
 
 
 class ProductionConfig(BaseConfig):

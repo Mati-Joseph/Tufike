@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import { fetchDestinationById } from "../services/api";
 
+function safeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function formatFeeAmount(fee) {
   if (fee.amount === null || fee.amount === undefined || fee.amount === "") {
     return "Unverified / Confirm at gate";
@@ -170,11 +182,11 @@ export default function DestinationDetail({ destinationId, onBack }) {
                               ? `Verified ${fee.verified_at}`
                               : "Last verified: Not recorded"}
                           </span>
-                          {fee.source_url && (
+                          {safeExternalUrl(fee.source_url) && (
                             <>
                               {" · "}
                               <a
-                                href={fee.source_url}
+                                href={safeExternalUrl(fee.source_url)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
@@ -237,16 +249,16 @@ export default function DestinationDetail({ destinationId, onBack }) {
                       <span className="tag">{guide.guide_type}</span>
                     </div>
                     <p>{guide.content}</p>
-                    {(guide.verified_at || guide.source_url) && (
+                    {(guide.verified_at || safeExternalUrl(guide.source_url)) && (
                       <p className="subtle-meta">
                         {guide.verified_at
                           ? `Verified ${guide.verified_at}`
                           : ""}
-                        {guide.source_url && (
+                        {safeExternalUrl(guide.source_url) && (
                           <>
                             {guide.verified_at ? " · " : ""}
                             <a
-                              href={guide.source_url}
+                              href={safeExternalUrl(guide.source_url)}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
@@ -277,11 +289,11 @@ export default function DestinationDetail({ destinationId, onBack }) {
                   <li key={img.id}>
                     {img.attribution_text || img.author || "Media entry"}
                     {img.licence ? ` (${img.licence})` : ""}
-                    {img.commons_page_url && (
+                    {safeExternalUrl(img.commons_page_url) && (
                       <>
                         {" — "}
                         <a
-                          href={img.commons_page_url}
+                          href={safeExternalUrl(img.commons_page_url)}
                           target="_blank"
                           rel="noopener noreferrer"
                         >

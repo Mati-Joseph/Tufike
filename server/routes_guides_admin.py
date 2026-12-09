@@ -7,6 +7,12 @@ from sqlalchemy.orm import selectinload
 
 from auth_utils import get_current_user, roles_required
 from extensions import db
+from http_utils import (
+    error_response,
+    get_json_object,
+    is_safe_http_url,
+    parse_int_field,
+)
 from models import VALID_GUIDE_STATUSES, Destination, DestinationRating, Fee, GuidePost
 
 guides_admin_bp = Blueprint("guides_admin", __name__, url_prefix="/api/v1")
@@ -42,7 +48,7 @@ def _rating_summary(destination_id: int) -> dict:
 @guides_admin_bp.get("/guides")
 def list_published_guides():
     dest_id_raw = request.args.get("destination_id")
-    guide_type = (request.args.get("guide_type") or "").strip().lower()
+    guide_type = (request.args.get("guide_type") or "").strip().lower()[:48]
 
     stmt = (
         select(GuidePost)
@@ -50,21 +56,10 @@ def list_published_guides():
         .where(GuidePost.status == "published")
     )
     if dest_id_raw:
-        try:
-            stmt = stmt.where(GuidePost.destination_id == int(dest_id_raw))
-        except ValueError:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": 400,
-                            "name": "Bad Request",
-                            "message": "Invalid destination_id.",
-                        }
-                    }
-                ),
-                400,
-            )
+        dest_id, id_err = parse_int_field(dest_id_raw, "destination_id", min_value=1)
+        if id_err is not None:
+            return id_err
+        stmt = stmt.where(GuidePost.destination_id == dest_id)
     if guide_type:
         stmt = stmt.where(func.lower(GuidePost.guide_type) == guide_type)
 
@@ -80,69 +75,43 @@ def list_published_guides():
 def create_guide():
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
-    payload = request.get_json(silent=True) or {}
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
     raw_dest_id = payload.get("destination_id")
-    title = (payload.get("title") or "").strip()
-    guide_type = (payload.get("guide_type") or "itinerary").strip().lower()
-    content = (payload.get("content") or "").strip()
+    raw_title = payload.get("title")
+    raw_type = payload.get("guide_type")
+    raw_content = payload.get("content")
+
+    title = raw_title.strip() if isinstance(raw_title, str) else ""
+    guide_type = (
+        raw_type.strip().lower()
+        if isinstance(raw_type, str) and raw_type.strip()
+        else "itinerary"
+    )
+    content = raw_content.strip() if isinstance(raw_content, str) else ""
 
     if raw_dest_id is None or raw_dest_id == "" or not title or not content:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "destination_id, title, and content are required.",
-                    }
-                }
-            ),
-            400,
+        return error_response(
+            400, "Bad Request", "destination_id, title, and content are required."
+        )
+    if len(title) > 180:
+        return error_response(400, "Bad Request", "title must be at most 180 characters.")
+    if len(guide_type) > 48:
+        return error_response(
+            400, "Bad Request", "guide_type must be at most 48 characters."
         )
 
-    try:
-        destination_id = int(raw_dest_id)
-    except (TypeError, ValueError):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "Invalid destination_id.",
-                    }
-                }
-            ),
-            400,
-        )
+    destination_id, id_err = parse_int_field(raw_dest_id, "destination_id", min_value=1)
+    if id_err is not None:
+        return id_err
 
     dest = db.session.get(Destination, destination_id)
     if dest is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Destination not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Destination not found.")
 
     post = GuidePost(
         author_id=user.id,
@@ -162,99 +131,50 @@ def create_guide():
 def update_guide(guide_id: int):
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
     post = db.session.get(GuidePost, guide_id)
     if post is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Guide post not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Guide post not found.")
 
     is_admin = user.role == "admin"
     if not is_admin and post.author_id != user.id:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only the author or an admin can edit this guide.",
-                    }
-                }
-            ),
-            403,
+        return error_response(
+            403, "Forbidden", "Only the author or an admin can edit this guide."
         )
 
-    payload = request.get_json(silent=True) or {}
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
     if "title" in payload and payload["title"] is not None:
-        cleaned_title = str(payload["title"]).strip()
-        if not cleaned_title:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": 400,
-                            "name": "Bad Request",
-                            "message": "title cannot be empty.",
-                        }
-                    }
-                ),
-                400,
+        if not isinstance(payload["title"], str) or not payload["title"].strip():
+            return error_response(400, "Bad Request", "title cannot be empty.")
+        cleaned_title = payload["title"].strip()
+        if len(cleaned_title) > 180:
+            return error_response(
+                400, "Bad Request", "title must be at most 180 characters."
             )
         post.title = cleaned_title
     if "guide_type" in payload and payload["guide_type"] is not None:
-        post.guide_type = str(payload["guide_type"]).strip().lower()
+        if not isinstance(payload["guide_type"], str) or not payload["guide_type"].strip():
+            return error_response(400, "Bad Request", "guide_type cannot be empty.")
+        cleaned_type = payload["guide_type"].strip().lower()
+        if len(cleaned_type) > 48:
+            return error_response(
+                400, "Bad Request", "guide_type must be at most 48 characters."
+            )
+        post.guide_type = cleaned_type
     if "content" in payload and payload["content"] is not None:
-        cleaned_content = str(payload["content"]).strip()
-        if not cleaned_content:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": 400,
-                            "name": "Bad Request",
-                            "message": "content cannot be empty.",
-                        }
-                    }
-                ),
-                400,
-            )
-        post.content = cleaned_content
+        if not isinstance(payload["content"], str) or not payload["content"].strip():
+            return error_response(400, "Bad Request", "content cannot be empty.")
+        post.content = payload["content"].strip()
     if "status" in payload and is_admin:
-        next_status = str(payload["status"]).strip().lower()
+        if not isinstance(payload["status"], str):
+            return error_response(400, "Bad Request", "Invalid guide status.")
+        next_status = payload["status"].strip().lower()
         if next_status not in VALID_GUIDE_STATUSES:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": 400,
-                            "name": "Bad Request",
-                            "message": "Invalid guide status.",
-                        }
-                    }
-                ),
-                400,
-            )
+            return error_response(400, "Bad Request", "Invalid guide status.")
         post.status = next_status
 
     db.session.commit()
@@ -266,46 +186,15 @@ def update_guide(guide_id: int):
 def delete_guide(guide_id: int):
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
     post = db.session.get(GuidePost, guide_id)
     if post is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Guide post not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Guide post not found.")
 
     if user.role != "admin" and post.author_id != user.id:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only the author or an admin can delete this guide.",
-                    }
-                }
-            ),
-            403,
+        return error_response(
+            403, "Forbidden", "Only the author or an admin can delete this guide."
         )
 
     db.session.delete(post)
@@ -318,66 +207,27 @@ def delete_guide(guide_id: int):
 def upsert_destination_rating(destination_id: int):
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
     dest = db.session.get(Destination, destination_id)
     if dest is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Destination not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Destination not found.")
 
-    payload = request.get_json(silent=True) or {}
-    try:
-        score = int(payload.get("score"))
-    except (TypeError, ValueError):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "score must be an integer between 1 and 5.",
-                    }
-                }
-            ),
-            400,
-        )
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
 
-    if score < 1 or score > 5:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "score must be between 1 and 5.",
-                    }
-                }
-            ),
-            400,
-        )
+    score, score_err = parse_int_field(
+        payload.get("score"), "score", min_value=1, max_value=5
+    )
+    if score_err is not None:
+        return score_err
 
-    comment = (payload.get("comment") or "").strip() or None
+    raw_comment = payload.get("comment")
+    if raw_comment is not None and not isinstance(raw_comment, str):
+        return error_response(400, "Bad Request", "comment must be a string.")
+    comment = raw_comment.strip() if isinstance(raw_comment, str) else ""
+    comment_val = comment or None
 
     existing = db.session.scalar(
         select(DestinationRating).where(
@@ -387,7 +237,7 @@ def upsert_destination_rating(destination_id: int):
     )
     if existing is not None:
         existing.score = score
-        existing.comment = comment
+        existing.comment = comment_val
         rating_obj = existing
         status_code = 200
     else:
@@ -395,7 +245,7 @@ def upsert_destination_rating(destination_id: int):
             user_id=user.id,
             destination_id=dest.id,
             score=score,
-            comment=comment,
+            comment=comment_val,
         )
         db.session.add(rating_obj)
         status_code = 201
@@ -441,33 +291,19 @@ def admin_list_guides():
 def admin_moderate_guide(guide_id: int):
     post = db.session.get(GuidePost, guide_id)
     if post is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Guide post not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Guide post not found.")
 
-    payload = request.get_json(silent=True) or {}
-    decision = (payload.get("status") or "").strip().lower()
-    if decision not in ("published", "rejected", "pending"):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "status must be 'published', 'rejected', or 'pending'.",
-                    }
-                }
-            ),
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
+    raw_decision = payload.get("status")
+    decision = raw_decision.strip().lower() if isinstance(raw_decision, str) else ""
+    if decision not in VALID_GUIDE_STATUSES:
+        return error_response(
             400,
+            "Bad Request",
+            "status must be 'published', 'rejected', or 'pending'.",
         )
 
     post.status = decision
@@ -480,38 +316,44 @@ def admin_moderate_guide(guide_id: int):
 def admin_verify_fee(fee_id: int):
     fee = db.session.get(Fee, fee_id)
     if fee is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Fee not found.",
-                    }
-                }
-            ),
-            404,
+        return error_response(404, "Not Found", "Fee not found.")
+
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
+    raw_status = payload.get("verification_status")
+    if raw_status is None:
+        status = "verified"
+    elif isinstance(raw_status, str):
+        status = raw_status.strip().lower()
+    else:
+        status = ""
+
+    if status not in ("verified", "unverified"):
+        return error_response(
+            400,
+            "Bad Request",
+            "verification_status must be 'verified' or 'unverified'.",
         )
 
-    payload = request.get_json(silent=True) or {}
-    status = (payload.get("verification_status") or "verified").strip().lower()
-    if status not in ("verified", "unverified"):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "verification_status must be 'verified' or 'unverified'.",
-                    }
-                }
-            ),
-            400,
-        )
+    if "source_url" in payload:
+        raw_url = payload["source_url"]
+        if raw_url is None or (isinstance(raw_url, str) and not raw_url.strip()):
+            fee.source_url = None
+        elif isinstance(raw_url, str):
+            cleaned_url = raw_url.strip()
+            if len(cleaned_url) > 500 or not is_safe_http_url(cleaned_url):
+                return error_response(
+                    400,
+                    "Bad Request",
+                    "source_url must be a valid http or https URL (max 500 chars).",
+                )
+            fee.source_url = cleaned_url
+        else:
+            return error_response(400, "Bad Request", "Invalid source_url.")
 
     fee.verification_status = status
-    if "source_url" in payload and payload["source_url"] is not None:
-        fee.source_url = str(payload["source_url"]).strip() or None
     if hasattr(fee, "verified_at"):
         fee.verified_at = (
             datetime.now(timezone.utc).isoformat() if status == "verified" else None

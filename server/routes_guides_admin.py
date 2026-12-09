@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 
 from auth_utils import get_current_user, roles_required
 from extensions import db
@@ -43,7 +44,11 @@ def list_published_guides():
     dest_id_raw = request.args.get("destination_id")
     guide_type = (request.args.get("guide_type") or "").strip().lower()
 
-    stmt = select(GuidePost).where(GuidePost.status == "published")
+    stmt = (
+        select(GuidePost)
+        .options(selectinload(GuidePost.author), selectinload(GuidePost.destination))
+        .where(GuidePost.status == "published")
+    )
     if dest_id_raw:
         try:
             stmt = stmt.where(GuidePost.destination_id == int(dest_id_raw))
@@ -89,12 +94,12 @@ def create_guide():
         )
 
     payload = request.get_json(silent=True) or {}
-    destination_id = payload.get("destination_id")
+    raw_dest_id = payload.get("destination_id")
     title = (payload.get("title") or "").strip()
     guide_type = (payload.get("guide_type") or "itinerary").strip().lower()
     content = (payload.get("content") or "").strip()
 
-    if not destination_id or not title or not content:
+    if raw_dest_id is None or raw_dest_id == "" or not title or not content:
         return (
             jsonify(
                 {
@@ -108,7 +113,23 @@ def create_guide():
             400,
         )
 
-    dest = db.session.get(Destination, int(destination_id))
+    try:
+        destination_id = int(raw_dest_id)
+    except (TypeError, ValueError):
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": 400,
+                        "name": "Bad Request",
+                        "message": "Invalid destination_id.",
+                    }
+                }
+            ),
+            400,
+        )
+
+    dest = db.session.get(Destination, destination_id)
     if dest is None:
         return (
             jsonify(
@@ -186,11 +207,39 @@ def update_guide(guide_id: int):
 
     payload = request.get_json(silent=True) or {}
     if "title" in payload and payload["title"] is not None:
-        post.title = str(payload["title"]).strip()
+        cleaned_title = str(payload["title"]).strip()
+        if not cleaned_title:
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": 400,
+                            "name": "Bad Request",
+                            "message": "title cannot be empty.",
+                        }
+                    }
+                ),
+                400,
+            )
+        post.title = cleaned_title
     if "guide_type" in payload and payload["guide_type"] is not None:
         post.guide_type = str(payload["guide_type"]).strip().lower()
     if "content" in payload and payload["content"] is not None:
-        post.content = str(payload["content"]).strip()
+        cleaned_content = str(payload["content"]).strip()
+        if not cleaned_content:
+            return (
+                jsonify(
+                    {
+                        "error": {
+                            "code": 400,
+                            "name": "Bad Request",
+                            "message": "content cannot be empty.",
+                        }
+                    }
+                ),
+                400,
+            )
+        post.content = cleaned_content
     if "status" in payload and is_admin:
         next_status = str(payload["status"]).strip().lower()
         if next_status not in VALID_GUIDE_STATUSES:
@@ -375,7 +424,9 @@ def upsert_destination_rating(destination_id: int):
 @roles_required("admin")
 def admin_list_guides():
     status_filter = (request.args.get("status") or "").strip().lower()
-    stmt = select(GuidePost)
+    stmt = select(GuidePost).options(
+        selectinload(GuidePost.author), selectinload(GuidePost.destination)
+    )
     if status_filter:
         stmt = stmt.where(func.lower(GuidePost.status) == status_filter)
     posts = db.session.scalars(stmt.order_by(GuidePost.id.desc())).all()

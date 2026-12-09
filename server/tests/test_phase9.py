@@ -3,7 +3,7 @@ import pytest
 from app import create_app
 from auth_utils import hash_password
 from extensions import db
-from models import County, Destination, Fee, GuidePost, User
+from models import County, Destination, Fee, User
 
 
 @pytest.fixture
@@ -54,7 +54,14 @@ def phase9_app():
             role="admin",
             privacy_consent=True,
         )
-        db.session.add_all([fee, regular_user, admin_user])
+        other_user = User(
+            email="other@example.com",
+            full_name="Kamau Njoroge",
+            password_hash=hash_password("OtherPass123"),
+            role="user",
+            privacy_consent=True,
+        )
+        db.session.add_all([fee, regular_user, other_user, admin_user])
         db.session.commit()
 
         yield flask_app, dest.id, fee.id
@@ -151,3 +158,81 @@ def test_destination_rating_validation_and_average(client, phase9_app):
     )
     assert ok_rating.status_code == 201
     assert ok_rating.get_json()["summary"] == {"rating_avg": 5.0, "rating_count": 1}
+
+    updated_rating = client.post(
+        f"/api/v1/destinations/{dest_id}/ratings",
+        headers={"Authorization": f"Bearer {user_token}"},
+        json={"score": 3, "comment": "Crowded on weekend"},
+    )
+    assert updated_rating.status_code == 200
+    assert updated_rating.get_json()["summary"] == {
+        "rating_avg": 3.0,
+        "rating_count": 1,
+    }
+
+
+def test_guide_validation_edit_and_delete_permissions(client, phase9_app):
+    _, dest_id, _ = phase9_app
+    author_token = _login(client, "traveller@example.com", "TravellerPass123")
+    other_token = _login(client, "other@example.com", "OtherPass123")
+
+    bad_dest = client.post(
+        "/api/v1/guides",
+        headers={"Authorization": f"Bearer {author_token}"},
+        json={
+            "destination_id": "not-an-int",
+            "title": "Bad Dest",
+            "content": "Should return 400.",
+        },
+    )
+    assert bad_dest.status_code == 400
+
+    created = client.post(
+        "/api/v1/guides",
+        headers={"Authorization": f"Bearer {author_token}"},
+        json={
+            "destination_id": dest_id,
+            "title": "Initial Title",
+            "content": "Initial content.",
+        },
+    )
+    assert created.status_code == 201
+    guide_id = created.get_json()["data"]["id"]
+
+    # Non-author cannot edit or delete
+    forbidden_patch = client.patch(
+        f"/api/v1/guides/{guide_id}",
+        headers={"Authorization": f"Bearer {other_token}"},
+        json={"title": "Hijacked"},
+    )
+    assert forbidden_patch.status_code == 403
+
+    forbidden_del = client.delete(
+        f"/api/v1/guides/{guide_id}",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert forbidden_del.status_code == 403
+
+    # Empty title rejected
+    empty_title = client.patch(
+        f"/api/v1/guides/{guide_id}",
+        headers={"Authorization": f"Bearer {author_token}"},
+        json={"title": "   "},
+    )
+    assert empty_title.status_code == 400
+
+    # Author can update and delete
+    patched = client.patch(
+        f"/api/v1/guides/{guide_id}",
+        headers={"Authorization": f"Bearer {author_token}"},
+        json={"title": "Updated Title"},
+    )
+    assert patched.status_code == 200
+    assert patched.get_json()["data"]["title"] == "Updated Title"
+
+    deleted = client.delete(
+        f"/api/v1/guides/{guide_id}",
+        headers={"Authorization": f"Bearer {author_token}"},
+    )
+    assert deleted.status_code == 200
+    assert deleted.get_json() == {"deleted": True, "id": guide_id}

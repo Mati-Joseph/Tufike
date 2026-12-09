@@ -1,0 +1,432 @@
+import { useEffect, useState } from "react";
+import { api, fetchDestinations } from "../services/api";
+import { useAuth } from "../context/useAuth";
+
+export default function TripBuilder() {
+  const { isAuthenticated, user } = useAuth();
+  const [trips, setTrips] = useState([]);
+  const [destinations, setDestinations] = useState([]);
+  const [pitstops, setPitstops] = useState([]);
+  const [activeTripId, setActiveTripId] = useState(null);
+  const [title, setTitle] = useState("");
+  const [destinationId, setDestinationId] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [visitorCategory, setVisitorCategory] = useState("citizen");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteTokenInput, setInviteTokenInput] = useState("");
+  const [lastCreatedToken, setLastCreatedToken] = useState("");
+  const [selectedPitstopId, setSelectedPitstopId] = useState("");
+  const [loading, setLoading] = useState(Boolean(isAuthenticated));
+  const [error, setError] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
+
+  const activeTrip =
+    trips.find((t) => t.id === activeTripId) || trips[0] || null;
+  const isOwner = Boolean(
+    activeTrip && user && activeTrip.owner_id === user.id,
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+
+    async function load() {
+      try {
+        const [tripsRes, destData, pitRes] = await Promise.all([
+          api.get("/api/v1/trips"),
+          fetchDestinations({ page: 1, per_page: 50 }),
+          api.get("/api/v1/trips/pitstops"),
+        ]);
+        if (!active) return;
+
+        const loadedTrips = tripsRes.data?.data || [];
+        const loadedDests = destData.items || [];
+        const loadedPits = pitRes.data?.data || [];
+
+        setError("");
+        setTrips(loadedTrips);
+        setActiveTripId((prev) => prev ?? (loadedTrips[0]?.id ?? null));
+        setDestinations(loadedDests);
+        setDestinationId((prev) =>
+          prev || (loadedDests[0] ? String(loadedDests[0].id) : ""),
+        );
+        setPitstops(loadedPits);
+        setSelectedPitstopId((prev) =>
+          prev || (loadedPits[0] ? String(loadedPits[0].id) : ""),
+        );
+      } catch (err) {
+        if (active) setError(err.message || "Could not load trips.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  function upsertTrip(updated) {
+    setTrips((prev) => {
+      const exists = prev.some((t) => t.id === updated.id);
+      return exists
+        ? prev.map((t) => (t.id === updated.id ? updated : t))
+        : [updated, ...prev];
+    });
+    setActiveTripId(updated.id);
+  }
+
+  async function handleCreateTrip(e) {
+    e.preventDefault();
+    setError("");
+    setStatusMsg("");
+    try {
+      const { data } = await api.post("/api/v1/trips", {
+        title,
+        destination_id: Number(destinationId),
+        start_date: startDate,
+        end_date: endDate,
+        visitor_category: visitorCategory,
+      });
+      upsertTrip(data.data);
+      setTitle("");
+      setStartDate("");
+      setEndDate("");
+      setStatusMsg("Trip created.");
+    } catch (err) {
+      setError(err.message || "Failed to create trip.");
+    }
+  }
+
+  async function handleCreateInvite(e) {
+    e.preventDefault();
+    if (!activeTrip) return;
+    setError("");
+    setStatusMsg("");
+    try {
+      const { data } = await api.post(
+        `/api/v1/trips/${activeTrip.id}/invites`,
+        {
+          email: inviteEmail.trim() || null,
+        },
+      );
+      const token = data.data?.token || "";
+      setLastCreatedToken(token);
+      setInviteEmail("");
+      setStatusMsg("Invite token generated.");
+    } catch (err) {
+      setError(err.message || "Failed to create invite.");
+    }
+  }
+
+  async function handleAcceptInvite(e) {
+    e.preventDefault();
+    const tok = inviteTokenInput.trim();
+    if (!tok) return;
+    setError("");
+    setStatusMsg("");
+    try {
+      const { data } = await api.post(`/api/v1/trips/invites/${tok}/accept`);
+      upsertTrip(data.data);
+      setInviteTokenInput("");
+      setStatusMsg("Joined trip.");
+    } catch (err) {
+      setError(err.message || "Could not accept invite.");
+    }
+  }
+
+  async function handleToggleActivity(tripActivity) {
+    if (!activeTrip) return;
+    setError("");
+    try {
+      const { data } = await api.patch(
+        `/api/v1/trips/${activeTrip.id}/activities/${tripActivity.id}`,
+        { selected: !tripActivity.selected },
+      );
+      upsertTrip(data.data);
+    } catch (err) {
+      setError(err.message || "Failed to update activity.");
+    }
+  }
+
+  async function handleAddPitstop(e) {
+    e.preventDefault();
+    if (!activeTrip || !selectedPitstopId) return;
+    setError("");
+    try {
+      const { data } = await api.post(
+        `/api/v1/trips/${activeTrip.id}/pitstops`,
+        {
+          pitstop_id: Number(selectedPitstopId),
+          selected: true,
+        },
+      );
+      upsertTrip(data.data);
+      setStatusMsg("Pitstop added to trip.");
+    } catch (err) {
+      setError(err.message || "Failed to add pitstop.");
+    }
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="state-box">
+        <p>
+          Sign in above to create trips, invite group members, and plan
+          activities.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <section aria-labelledby="trip-builder-heading" className="detail-view">
+      <div className="detail-card">
+        <h2 id="trip-builder-heading">Group Trip Builder</h2>
+
+        {loading && (
+          <p role="status" aria-live="polite" className="subtle-meta">
+            Loading trips…
+          </p>
+        )}
+
+        {error && (
+          <div role="alert" className="state-box state-error">
+            <p>{error}</p>
+          </div>
+        )}
+
+        {statusMsg && (
+          <p role="status" aria-live="polite" className="subtle-meta">
+            {statusMsg}
+          </p>
+        )}
+
+        <form onSubmit={handleCreateTrip} className="filter-bar">
+          <div className="field">
+            <label htmlFor="trip-title">Trip Title</label>
+            <input
+              id="trip-title"
+              type="text"
+              required
+              placeholder="e.g. Naivasha Weekend"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="trip-dest">Destination</label>
+            <select
+              id="trip-dest"
+              value={destinationId}
+              onChange={(e) => setDestinationId(e.target.value)}
+            >
+              {destinations.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="trip-start">Start Date</label>
+            <input
+              id="trip-start"
+              type="date"
+              required
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="trip-end">End Date</label>
+            <input
+              id="trip-end"
+              type="date"
+              required
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="trip-visitor">Visitor Tier</label>
+            <select
+              id="trip-visitor"
+              value={visitorCategory}
+              onChange={(e) => setVisitorCategory(e.target.value)}
+            >
+              <option value="citizen">Citizen</option>
+              <option value="resident">Resident</option>
+              <option value="non-resident">Non-resident</option>
+            </select>
+          </div>
+          <div className="field field-actions">
+            <button type="submit" className="btn-primary">
+              Create Trip
+            </button>
+          </div>
+        </form>
+
+        <form onSubmit={handleAcceptInvite} className="filter-bar">
+          <div className="field field-grow">
+            <label htmlFor="accept-invite-token">Join via Invite Token</label>
+            <input
+              id="accept-invite-token"
+              type="text"
+              placeholder="Paste invite token…"
+              value={inviteTokenInput}
+              onChange={(e) => setInviteTokenInput(e.target.value)}
+            />
+          </div>
+          <div className="field field-actions">
+            <button type="submit" className="btn-secondary">
+              Accept Invite
+            </button>
+          </div>
+        </form>
+
+        {trips.length > 0 && (
+          <div className="field">
+            <label htmlFor="select-active-trip">Your Trips</label>
+            <select
+              id="select-active-trip"
+              value={activeTrip?.id || ""}
+              onChange={(e) => setActiveTripId(Number(e.target.value))}
+            >
+              {trips.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title} ({t.start_date} → {t.end_date})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {activeTrip && (
+          <div className="detail-section">
+            <h3>
+              {activeTrip.title} —{" "}
+              {activeTrip.destination_name || "Destination"}
+            </h3>
+            <p className="subtle-meta">
+              Dates: {activeTrip.start_date} to {activeTrip.end_date} · Members:{" "}
+              {activeTrip.cost_summary?.member_count} · Total:{" "}
+              <strong>
+                {activeTrip.cost_summary?.currency}{" "}
+                {activeTrip.cost_summary?.total_cost}
+              </strong>{" "}
+              (
+              <strong>
+                {activeTrip.cost_summary?.currency}{" "}
+                {activeTrip.cost_summary?.cost_per_person}
+              </strong>{" "}
+              per person)
+            </p>
+
+            <div className="detail-section">
+              <h4>Members</h4>
+              <ul className="subtle-list">
+                {(activeTrip.members || []).map((m) => (
+                  <li key={m.id}>
+                    {m.full_name || `User #${m.user_id}`} ({m.member_role})
+                  </li>
+                ))}
+              </ul>
+
+              {isOwner && (
+                <form onSubmit={handleCreateInvite} className="filter-bar">
+                  <div className="field field-grow">
+                    <label htmlFor="invite-email">
+                      Invite by Email (optional)
+                    </label>
+                    <input
+                      id="invite-email"
+                      type="email"
+                      placeholder="friend@example.com"
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                    />
+                  </div>
+                  <div className="field field-actions">
+                    <button type="submit" className="btn-secondary">
+                      Generate Invite Link/Token
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {lastCreatedToken && (
+                <p className="subtle-meta">
+                  Invite token: <code>{lastCreatedToken}</code>
+                </p>
+              )}
+            </div>
+
+            <div className="detail-section">
+              <h4>Activities</h4>
+              {(activeTrip.activities || []).length === 0 ? (
+                <p className="subtle-meta">
+                  No destination activities attached.
+                </p>
+              ) : (
+                <ul className="card-list">
+                  {activeTrip.activities.map((ta) => (
+                    <li key={ta.id} className="sub-card">
+                      <label className="consent-row">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(ta.selected)}
+                          onChange={() => handleToggleActivity(ta)}
+                        />
+                        <span>
+                          <strong>{ta.name}</strong> — {ta.currency}{" "}
+                          {ta.price_snapshot}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="detail-section">
+              <h4>Route Pitstops</h4>
+              <form onSubmit={handleAddPitstop} className="filter-bar">
+                <div className="field field-grow">
+                  <label htmlFor="select-pitstop">Add Pitstop</label>
+                  <select
+                    id="select-pitstop"
+                    value={selectedPitstopId}
+                    onChange={(e) => setSelectedPitstopId(e.target.value)}
+                  >
+                    {pitstops.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.route_key})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field field-actions">
+                  <button type="submit" className="btn-secondary">
+                    Add Pitstop
+                  </button>
+                </div>
+              </form>
+
+              <ul className="subtle-list">
+                {(activeTrip.pitstops || []).map((tp) => (
+                  <li key={tp.id}>
+                    {tp.name} ({tp.route_key}) —{" "}
+                    {tp.selected ? "Included" : "Skipped"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

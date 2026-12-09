@@ -1,13 +1,16 @@
 import os
 from flask import Flask, jsonify
 from flask_cors import CORS
+from flask_jwt_extended import JWTManager
 from werkzeug.exceptions import HTTPException
-
-from routes_catalog import catalog_bp
 
 from config import CONFIG_MAP
 from extensions import db, limiter, migrate
 import models  # noqa: F401
+from routes_auth import auth_bp
+from routes_catalog import catalog_bp
+
+jwt = JWTManager()
 
 
 def create_app(config_name=None):
@@ -19,9 +22,37 @@ def create_app(config_name=None):
     db.init_app(app)
     migrate.init_app(app, db)
     limiter.init_app(app)
+    jwt.init_app(app)
 
-    # Register blueprints
-    app.register_blueprint(catalog_bp)
+    @jwt.expired_token_loader
+    def expired_token_callback(jwt_header, jwt_payload):
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": 401,
+                        "name": "Unauthorized",
+                        "message": "Token has expired.",
+                    }
+                }
+            ),
+            401,
+        )
+
+    @jwt.invalid_token_loader
+    def invalid_token_callback(reason):
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": 401,
+                        "name": "Unauthorized",
+                        "message": "Invalid authentication token.",
+                    }
+                }
+            ),
+            401,
+        )
 
     if env == "production" and app.config["SECRET_KEY"] in ("", "dev-secret-change-me"):
         raise RuntimeError("SECRET_KEY must be set in production")
@@ -73,6 +104,9 @@ def create_app(config_name=None):
     @app.get("/")
     def index():
         return jsonify({"message": "Tufike API hello-world"}), 200
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(catalog_bp)
 
     return app
 

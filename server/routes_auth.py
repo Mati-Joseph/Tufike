@@ -6,86 +6,61 @@ from sqlalchemy import func, select
 
 from auth_utils import get_current_user, hash_password, roles_required, verify_password
 from extensions import db, limiter
+from http_utils import error_response, get_json_object
 from models import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/v1/auth")
 
 
+def _is_valid_email(email: str) -> bool:
+    if not email or len(email) > 180 or any(ch.isspace() for ch in email):
+        return False
+    if email.count("@") != 1:
+        return False
+    local, domain = email.split("@", 1)
+    return bool(local and domain and "." in domain and not domain.startswith("."))
+
+
 @auth_bp.post("/register")
 @limiter.limit("10 per minute")
 def register():
-    payload = request.get_json(silent=True) or {}
-    email = (payload.get("email") or "").strip().lower()
-    full_name = (payload.get("full_name") or "").strip()
-    password = payload.get("password") or ""
-    privacy_consent = bool(payload.get("privacy_consent"))
+    payload, err = get_json_object()
+    if err is not None:
+        return err
 
-    if not email or "@" not in email:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "A valid email address is required.",
-                    }
-                }
-            ),
-            400,
-        )
-    if not full_name:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "Full name is required.",
-                    }
-                }
-            ),
-            400,
+    raw_email = payload.get("email")
+    raw_name = payload.get("full_name")
+    raw_password = payload.get("password")
+    raw_consent = payload.get("privacy_consent")
+
+    email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
+    full_name = raw_name.strip() if isinstance(raw_name, str) else ""
+    password = raw_password if isinstance(raw_password, str) else ""
+    privacy_consent = raw_consent is True
+
+    if not _is_valid_email(email):
+        return error_response(400, "Bad Request", "A valid email address is required.")
+    if not full_name or len(full_name) > 140:
+        return error_response(
+            400, "Bad Request", "Full name is required (max 140 characters)."
         )
     if len(password) < 8:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "Password must be at least 8 characters.",
-                    }
-                }
-            ),
-            400,
+        return error_response(
+            400, "Bad Request", "Password must be at least 8 characters."
+        )
+    if len(password.encode("utf-8")) > 72:
+        return error_response(
+            400, "Bad Request", "Password must be at most 72 bytes."
         )
     if not privacy_consent:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "You must accept the privacy policy to register.",
-                    }
-                }
-            ),
-            400,
+        return error_response(
+            400, "Bad Request", "You must accept the privacy policy to register."
         )
 
     existing = db.session.scalar(select(User).where(func.lower(User.email) == email))
     if existing is not None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 409,
-                        "name": "Conflict",
-                        "message": "An account with that email already exists.",
-                    }
-                }
-            ),
-            409,
+        return error_response(
+            409, "Conflict", "An account with that email already exists."
         )
 
     user = User(
@@ -118,38 +93,21 @@ def register():
 @auth_bp.post("/login")
 @limiter.limit("10 per minute")
 def login():
-    payload = request.get_json(silent=True) or {}
-    email = (payload.get("email") or "").strip().lower()
-    password = payload.get("password") or ""
+    payload, err = get_json_object()
+    if err is not None:
+        return err
+
+    raw_email = payload.get("email")
+    raw_password = payload.get("password")
+    email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
+    password = raw_password if isinstance(raw_password, str) else ""
 
     if not email or not password:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "Email and password are required.",
-                    }
-                }
-            ),
-            400,
-        )
+        return error_response(400, "Bad Request", "Email and password are required.")
 
     user = db.session.scalar(select(User).where(func.lower(User.email) == email))
     if user is None or not verify_password(password, user.password_hash):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "Invalid email or password.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "Invalid email or password.")
 
     access_token = create_access_token(
         identity=str(user.id), additional_claims={"role": user.role}

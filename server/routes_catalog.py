@@ -81,7 +81,7 @@ def list_destinations():
     county_slug = (request.args.get("county") or "").strip().lower()
     category_slug = (request.args.get("category") or "").strip().lower()
     visitor_category = (request.args.get("visitor_category") or "").strip().lower()
-    search_q = (request.args.get("q") or "").strip()
+    search_q = (request.args.get("q") or "").strip()[:120]
     sort_param = (request.args.get("sort") or "name").strip().lower()
 
     try:
@@ -108,9 +108,13 @@ def list_destinations():
         )
 
     if search_q:
-        pattern = f"%{search_q}%"
+        escaped_q = (
+            search_q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        pattern = f"%{escaped_q}%"
         base_stmt = base_stmt.where(
-            Destination.name.ilike(pattern) | Destination.description.ilike(pattern)
+            Destination.name.ilike(pattern, escape="\\")
+            | Destination.description.ilike(pattern, escape="\\")
         )
 
     needs_fee_join = (

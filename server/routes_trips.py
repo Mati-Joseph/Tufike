@@ -1,13 +1,15 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import secrets
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.orm import selectinload
 
 from auth_utils import get_current_user
 from extensions import db
+from http_utils import error_response, get_json_object, parse_int_field
 from models import (
     Activity,
     Destination,
@@ -22,6 +24,7 @@ from models import (
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/v1/trips")
 
 MAX_TRIP_MEMBERS = 12
+VALID_VISITOR_CATEGORIES = ("citizen", "resident", "non-resident")
 
 
 def _is_member(trip: Trip, user_id: int, role: str) -> bool:
@@ -34,6 +37,41 @@ def _is_member(trip: Trip, user_id: int, role: str) -> bool:
 
 def _is_owner(trip: Trip, user_id: int, role: str) -> bool:
     return role == "admin" or trip.owner_id == user_id
+
+
+def _parse_iso_date(raw_value: str) -> date | None:
+    try:
+        return date.fromisoformat(raw_value)
+    except ValueError:
+        return None
+
+
+def _require_trip_access(
+    trip_id: int, *, require_owner: bool = False, forbidden_message: str | None = None
+):
+    """Load current user and trip, enforcing membership or ownership."""
+    user = get_current_user()
+    if user is None:
+        return None, None, error_response(401, "Unauthorized", "User not found.")
+
+    trip = db.session.get(Trip, trip_id)
+    if trip is None:
+        return None, None, error_response(404, "Not Found", "Trip not found.")
+
+    allowed = (
+        _is_owner(trip, user.id, user.role)
+        if require_owner
+        else _is_member(trip, user.id, user.role)
+    )
+    if not allowed:
+        msg = forbidden_message or (
+            "Only the trip owner can perform this action."
+            if require_owner
+            else "Only trip members can view this trip."
+        )
+        return None, None, error_response(403, "Forbidden", msg)
+
+    return user, trip, None
 
 
 def _serialize_trip(trip: Trip) -> dict:
@@ -109,22 +147,24 @@ def _serialize_trip(trip: Trip) -> dict:
 def list_my_trips():
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
-    stmt = select(Trip).order_by(Trip.id.desc())
-    all_trips = db.session.scalars(stmt).all()
-    visible = [t for t in all_trips if _is_member(t, user.id, user.role)]
+    stmt = (
+        select(Trip)
+        .options(
+            selectinload(Trip.destination),
+            selectinload(Trip.members).selectinload(TripMember.user),
+            selectinload(Trip.trip_activities).selectinload(TripActivity.activity),
+            selectinload(Trip.trip_pitstops).selectinload(TripPitstop.pitstop),
+        )
+        .order_by(Trip.id.desc())
+    )
+    if user.role != "admin":
+        member_trip_ids = select(TripMember.trip_id).where(TripMember.user_id == user.id)
+        stmt = stmt.where(
+            or_(Trip.owner_id == user.id, Trip.id.in_(member_trip_ids))
+        )
+    visible = db.session.scalars(stmt).all()
     return (
         jsonify({"data": [_serialize_trip(t) for t in visible], "count": len(visible)}),
         200,
@@ -136,54 +176,56 @@ def list_my_trips():
 def create_trip():
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
-    payload = request.get_json(silent=True) or {}
-    title = (payload.get("title") or "").strip()
-    destination_id = payload.get("destination_id")
-    start_date = (payload.get("start_date") or "").strip()
-    end_date = (payload.get("end_date") or "").strip()
-    visitor_category = (payload.get("visitor_category") or "citizen").strip().lower()
+    payload, err = get_json_object()
+    if err is not None:
+        return err
 
-    if not title or not destination_id or not start_date or not end_date:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "title, destination_id, start_date, and end_date are required.",
-                    }
-                }
-            ),
+    raw_title = payload.get("title")
+    raw_dest_id = payload.get("destination_id")
+    raw_start = payload.get("start_date")
+    raw_end = payload.get("end_date")
+    raw_visitor = payload.get("visitor_category")
+
+    title = raw_title.strip() if isinstance(raw_title, str) else ""
+    start_date = raw_start.strip() if isinstance(raw_start, str) else ""
+    end_date = raw_end.strip() if isinstance(raw_end, str) else ""
+    visitor_category = (
+        raw_visitor.strip().lower()
+        if isinstance(raw_visitor, str) and raw_visitor.strip()
+        else "citizen"
+    )
+
+    if not title or raw_dest_id is None or not start_date or not end_date:
+        return error_response(
             400,
+            "Bad Request",
+            "title, destination_id, start_date, and end_date are required.",
+        )
+    if len(title) > 160:
+        return error_response(400, "Bad Request", "title must be at most 160 characters.")
+    if visitor_category not in VALID_VISITOR_CATEGORIES:
+        return error_response(400, "Bad Request", "Invalid visitor_category.")
+
+    parsed_start = _parse_iso_date(start_date)
+    parsed_end = _parse_iso_date(end_date)
+    if parsed_start is None or parsed_end is None:
+        return error_response(
+            400, "Bad Request", "start_date and end_date must be YYYY-MM-DD dates."
+        )
+    if parsed_end < parsed_start:
+        return error_response(
+            400, "Bad Request", "end_date cannot be earlier than start_date."
         )
 
-    destination = db.session.get(Destination, int(destination_id))
+    destination_id, id_err = parse_int_field(raw_dest_id, "destination_id", min_value=1)
+    if id_err is not None:
+        return id_err
+
+    destination = db.session.get(Destination, destination_id)
     if destination is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Destination not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Destination not found.")
 
     trip = Trip(
         title=title,
@@ -221,104 +263,74 @@ def create_trip():
 @trips_bp.get("/<int:trip_id>")
 @jwt_required()
 def get_trip(trip_id: int):
-    user = get_current_user()
-    if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
-
-    trip = db.session.get(Trip, trip_id)
-    if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
-
-    if not _is_member(trip, user.id, user.role):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only trip members can view this trip.",
-                    }
-                }
-            ),
-            403,
-        )
-
+    _, trip, err = _require_trip_access(
+        trip_id, forbidden_message="Only trip members can view this trip."
+    )
+    if err is not None:
+        return err
     return jsonify({"data": _serialize_trip(trip)}), 200
 
 
 @trips_bp.patch("/<int:trip_id>")
 @jwt_required()
 def update_trip(trip_id: int):
-    user = get_current_user()
-    if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
+    _, trip, err = _require_trip_access(
+        trip_id,
+        require_owner=True,
+        forbidden_message="Only the trip owner can edit this trip.",
+    )
+    if err is not None:
+        return err
+
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
+    next_title = trip.title
+    next_start = trip.start_date
+    next_end = trip.end_date
+    next_visitor = trip.visitor_category
+
+    if "title" in payload and payload["title"] is not None:
+        if not isinstance(payload["title"], str) or not payload["title"].strip():
+            return error_response(400, "Bad Request", "title cannot be empty.")
+        next_title = payload["title"].strip()
+        if len(next_title) > 160:
+            return error_response(
+                400, "Bad Request", "title must be at most 160 characters."
+            )
+
+    if "visitor_category" in payload and payload["visitor_category"] is not None:
+        if not isinstance(payload["visitor_category"], str):
+            return error_response(400, "Bad Request", "Invalid visitor_category.")
+        next_visitor = payload["visitor_category"].strip().lower()
+        if next_visitor not in VALID_VISITOR_CATEGORIES:
+            return error_response(400, "Bad Request", "Invalid visitor_category.")
+
+    if "start_date" in payload and payload["start_date"] is not None:
+        if not isinstance(payload["start_date"], str):
+            return error_response(400, "Bad Request", "Invalid start_date.")
+        next_start = payload["start_date"].strip()
+    if "end_date" in payload and payload["end_date"] is not None:
+        if not isinstance(payload["end_date"], str):
+            return error_response(400, "Bad Request", "Invalid end_date.")
+        next_end = payload["end_date"].strip()
+
+    parsed_start = _parse_iso_date(next_start)
+    parsed_end = _parse_iso_date(next_end)
+    if parsed_start is None or parsed_end is None:
+        return error_response(
+            400, "Bad Request", "start_date and end_date must be YYYY-MM-DD dates."
+        )
+    if parsed_end < parsed_start:
+        return error_response(
+            400, "Bad Request", "end_date cannot be earlier than start_date."
         )
 
-    trip = db.session.get(Trip, trip_id)
-    if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
-
-    if not _is_owner(trip, user.id, user.role):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only the trip owner can edit this trip.",
-                    }
-                }
-            ),
-            403,
-        )
-
-    payload = request.get_json(silent=True) or {}
-    for field in ("title", "start_date", "end_date", "visitor_category"):
-        if field in payload and payload[field] is not None:
-            setattr(trip, field, str(payload[field]).strip())
+    trip.title = next_title
+    trip.start_date = next_start
+    trip.end_date = next_end
+    trip.visitor_category = next_visitor
 
     db.session.commit()
     return jsonify({"data": _serialize_trip(trip)}), 200
@@ -327,49 +339,13 @@ def update_trip(trip_id: int):
 @trips_bp.delete("/<int:trip_id>")
 @jwt_required()
 def delete_trip(trip_id: int):
-    user = get_current_user()
-    if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
-
-    trip = db.session.get(Trip, trip_id)
-    if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
-
-    if not _is_owner(trip, user.id, user.role):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only the trip owner can delete this trip.",
-                    }
-                }
-            ),
-            403,
-        )
+    _, trip, err = _require_trip_access(
+        trip_id,
+        require_owner=True,
+        forbidden_message="Only the trip owner can delete this trip.",
+    )
+    if err is not None:
+        return err
 
     db.session.delete(trip)
     db.session.commit()
@@ -379,67 +355,45 @@ def delete_trip(trip_id: int):
 @trips_bp.post("/<int:trip_id>/invites")
 @jwt_required()
 def create_invite(trip_id: int):
-    user = get_current_user()
-    if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
-
-    trip = db.session.get(Trip, trip_id)
-    if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
-
-    if not _is_owner(trip, user.id, user.role):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only the trip owner can create invites.",
-                    }
-                }
-            ),
-            403,
-        )
+    _, trip, err = _require_trip_access(
+        trip_id,
+        require_owner=True,
+        forbidden_message="Only the trip owner can create invites.",
+    )
+    if err is not None:
+        return err
 
     if len(trip.members) >= MAX_TRIP_MEMBERS:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": f"Trip reached maximum member limit ({MAX_TRIP_MEMBERS}).",
-                    }
-                }
-            ),
+        return error_response(
             400,
+            "Bad Request",
+            f"Trip reached maximum member limit ({MAX_TRIP_MEMBERS}).",
         )
 
-    payload = request.get_json(silent=True) or {}
-    email = (payload.get("email") or "").strip().lower() or None
-    expires_in_hours = int(payload.get("expires_in_hours") or 72)
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
+    raw_email = payload.get("email")
+    email = None
+    if raw_email is not None:
+        if not isinstance(raw_email, str):
+            return error_response(400, "Bad Request", "Invalid email.")
+        cleaned = raw_email.strip().lower()
+        if cleaned:
+            if len(cleaned) > 180 or "@" not in cleaned or any(c.isspace() for c in cleaned):
+                return error_response(400, "Bad Request", "Invalid invite email.")
+            email = cleaned
+
+    raw_hours = payload.get("expires_in_hours")
+    if raw_hours is None or raw_hours == "":
+        expires_in_hours = 72
+    else:
+        expires_in_hours, hours_err = parse_int_field(
+            raw_hours, "expires_in_hours", min_value=1, max_value=720
+        )
+        if hours_err is not None:
+            return hours_err
 
     invite = Invite(
         trip_id=trip.id,
@@ -471,32 +425,18 @@ def create_invite(trip_id: int):
 def accept_invite(token: str):
     user = get_current_user()
     if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+        return error_response(401, "Unauthorized", "User not found.")
 
     invite = db.session.scalar(select(Invite).where(Invite.token == token))
     if invite is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Invite not found.",
-                    }
-                }
-            ),
-            404,
+        return error_response(404, "Not Found", "Invite not found.")
+
+    if invite.accepted_at is not None:
+        return error_response(409, "Conflict", "Invite has already been used.")
+
+    if invite.email and invite.email.strip().lower() != user.email.strip().lower():
+        return error_response(
+            403, "Forbidden", "This invite was issued for a different email address."
         )
 
     now = datetime.now(timezone.utc)
@@ -504,48 +444,19 @@ def accept_invite(token: str):
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     if expires_at < now:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 400,
-                        "name": "Bad Request",
-                        "message": "Invite has expired.",
-                    }
-                }
-            ),
-            400,
-        )
+        return error_response(400, "Bad Request", "Invite has expired.")
 
     trip = db.session.get(Trip, invite.trip_id)
     if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Trip not found.")
 
     already_member = any(m.user_id == user.id for m in trip.members)
     if not already_member:
         if len(trip.members) >= MAX_TRIP_MEMBERS:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": 400,
-                            "name": "Bad Request",
-                            "message": f"Trip reached maximum member limit ({MAX_TRIP_MEMBERS}).",
-                        }
-                    }
-                ),
+            return error_response(
                 400,
+                "Bad Request",
+                f"Trip reached maximum member limit ({MAX_TRIP_MEMBERS}).",
             )
         db.session.add(
             TripMember(trip_id=trip.id, user_id=user.id, member_role="member")
@@ -561,49 +472,11 @@ def accept_invite(token: str):
 @trips_bp.patch("/<int:trip_id>/activities/<int:trip_activity_id>")
 @jwt_required()
 def toggle_trip_activity(trip_id: int, trip_activity_id: int):
-    user = get_current_user()
-    if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
-
-    trip = db.session.get(Trip, trip_id)
-    if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
-
-    if not _is_member(trip, user.id, user.role):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only trip members can update activities.",
-                    }
-                }
-            ),
-            403,
-        )
+    _, trip, err = _require_trip_access(
+        trip_id, forbidden_message="Only trip members can update activities."
+    )
+    if err is not None:
+        return err
 
     ta = db.session.scalar(
         select(TripActivity).where(
@@ -611,38 +484,26 @@ def toggle_trip_activity(trip_id: int, trip_activity_id: int):
         )
     )
     if ta is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip activity not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Trip activity not found.")
 
-    payload = request.get_json(silent=True) or {}
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
     if "selected" in payload:
-        ta.selected = bool(payload["selected"])
+        if not isinstance(payload["selected"], bool):
+            return error_response(400, "Bad Request", "selected must be a boolean.")
+        ta.selected = payload["selected"]
     if "price_snapshot" in payload and payload["price_snapshot"] is not None:
         try:
-            ta.price_snapshot = Decimal(str(payload["price_snapshot"]))
+            price = Decimal(str(payload["price_snapshot"]))
         except InvalidOperation:
-            return (
-                jsonify(
-                    {
-                        "error": {
-                            "code": 400,
-                            "name": "Bad Request",
-                            "message": "Invalid price_snapshot.",
-                        }
-                    }
-                ),
-                400,
+            return error_response(400, "Bad Request", "Invalid price_snapshot.")
+        if not price.is_finite() or price < 0:
+            return error_response(
+                400, "Bad Request", "price_snapshot must be a non-negative number."
             )
+        ta.price_snapshot = price
 
     db.session.commit()
     return jsonify({"data": _serialize_trip(trip)}), 200
@@ -651,14 +512,23 @@ def toggle_trip_activity(trip_id: int, trip_activity_id: int):
 @trips_bp.get("/pitstops")
 @jwt_required()
 def list_pitstops():
-    route_filter = (request.args.get("route") or "").strip().lower()
+    user = get_current_user()
+    if user is None:
+        return error_response(401, "Unauthorized", "User not found.")
+
+    route_filter = (request.args.get("route") or "").strip().lower()[:120]
     stmt = select(Pitstop)
     if route_filter:
         route_col = getattr(Pitstop, "route_slug", None)
         if route_col is None:
             route_col = getattr(Pitstop, "route_key", None)
         if route_col is not None:
-            stmt = stmt.where(route_col.ilike(f"%{route_filter}%"))
+            escaped = (
+                route_filter.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            stmt = stmt.where(route_col.ilike(f"%{escaped}%", escape="\\"))
     pitstops = db.session.scalars(stmt.order_by(Pitstop.name.asc())).all()
     return (
         jsonify(
@@ -693,66 +563,29 @@ def list_pitstops():
 @trips_bp.post("/<int:trip_id>/pitstops")
 @jwt_required()
 def add_trip_pitstop(trip_id: int):
-    user = get_current_user()
-    if user is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 401,
-                        "name": "Unauthorized",
-                        "message": "User not found.",
-                    }
-                }
-            ),
-            401,
-        )
+    _, trip, err = _require_trip_access(
+        trip_id, forbidden_message="Only trip members can add pitstops."
+    )
+    if err is not None:
+        return err
 
-    trip = db.session.get(Trip, trip_id)
-    if trip is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Trip not found.",
-                    }
-                }
-            ),
-            404,
-        )
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
 
-    if not _is_member(trip, user.id, user.role):
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 403,
-                        "name": "Forbidden",
-                        "message": "Only trip members can add pitstops.",
-                    }
-                }
-            ),
-            403,
-        )
+    pitstop_id, id_err = parse_int_field(
+        payload.get("pitstop_id"), "pitstop_id", min_value=1
+    )
+    if id_err is not None:
+        return id_err
 
-    payload = request.get_json(silent=True) or {}
-    pitstop_id = payload.get("pitstop_id")
-    pitstop = db.session.get(Pitstop, int(pitstop_id)) if pitstop_id else None
+    pitstop = db.session.get(Pitstop, pitstop_id)
     if pitstop is None:
-        return (
-            jsonify(
-                {
-                    "error": {
-                        "code": 404,
-                        "name": "Not Found",
-                        "message": "Pitstop not found.",
-                    }
-                }
-            ),
-            404,
-        )
+        return error_response(404, "Not Found", "Pitstop not found.")
+
+    selected = payload.get("selected", True)
+    if not isinstance(selected, bool):
+        return error_response(400, "Bad Request", "selected must be a boolean.")
 
     existing = db.session.scalar(
         select(TripPitstop).where(
@@ -760,13 +593,13 @@ def add_trip_pitstop(trip_id: int):
         )
     )
     if existing:
-        existing.selected = bool(payload.get("selected", True))
+        existing.selected = selected
     else:
         db.session.add(
             TripPitstop(
                 trip_id=trip.id,
                 pitstop_id=pitstop.id,
-                selected=bool(payload.get("selected", True)),
+                selected=selected,
             )
         )
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import AccountPanel from "./components/AccountPanel";
-import AuthPanel from "./components/AuthPanel";
+import AuthDialog from "./components/AuthDialog";
 import DestinationDetail from "./components/DestinationDetail";
 import GuidesAndAdminPanel from "./components/GuidesAndAdminPanel";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -43,6 +43,7 @@ export default function App() {
       ? "trips"
       : "catalog",
   );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [counties, setCounties] = useState([]);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
@@ -200,10 +201,8 @@ export default function App() {
             ) : (
               <button
                 type="button"
-                className={
-                  activeTab === "auth" ? "btn-primary" : "btn-secondary"
-                }
-                onClick={() => setActiveTab("auth")}
+                className={authModalOpen ? "btn-primary" : "btn-secondary"}
+                onClick={() => setAuthModalOpen(true)}
               >
                 Sign In
               </button>
@@ -213,20 +212,35 @@ export default function App() {
       </header>
 
       <main className="main-content">
-        {activeTab === "auth" && (
-          <AuthPanel onAuthenticated={() => setActiveTab("catalog")} />
-        )}
         {activeTab === "account" &&
           (isAuthenticated ? (
             <AccountPanel onDeleted={() => setActiveTab("catalog")} />
           ) : (
-            <AuthPanel
-              onAuthenticated={() => setActiveTab("account")}
-            />
+            <div className="state-box">
+              <p>Sign in to manage your account.</p>
+              <button
+                className="btn-primary"
+                onClick={() => setAuthModalOpen(true)}
+                type="button"
+              >
+                Sign in
+              </button>
+            </div>
           ))}
         {activeTab === "trips" && (
           <ProtectedRoute
-            fallback={<AuthPanel onAuthenticated={() => setActiveTab("trips")} />}
+            fallback={
+              <div className="state-box">
+                <p>Sign in to plan and share a trip.</p>
+                <button
+                  className="btn-primary"
+                  onClick={() => setAuthModalOpen(true)}
+                  type="button"
+                >
+                  Sign in
+                </button>
+              </div>
+            }
           >
             <TripBuilder
               preselectedDestinationId={plannedDestinationId}
@@ -520,6 +534,12 @@ export default function App() {
             </>
           ))}
       </main>
+
+      <AuthDialog
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={() => setAuthModalOpen(false)}
+      />
 
       <footer className="site-footer">
         <div className="footer-inner">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, fetchDestinations } from "../services/api";
 import { useAuth } from "../context/useAuth";
+import { api, fetchDestinations } from "../services/api";
 
 export default function TripBuilder({
   preselectedDestinationId = null,
@@ -33,8 +33,8 @@ export default function TripBuilder({
     trips.find((t) => t.id === activeTripId) || trips[0] || null;
   const isOwner = Boolean(
     activeTrip &&
-      user &&
-      (activeTrip.owner_id === user.id || user.role === "admin"),
+    user &&
+    (activeTrip.owner_id === user.id || user.role === "admin"),
   );
 
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function TripBuilder({
 
         setError("");
         setTrips(loadedTrips);
-        setActiveTripId((prev) => prev ?? (loadedTrips[0]?.id ?? null));
+        setActiveTripId((prev) => prev ?? loadedTrips[0]?.id ?? null);
         setDestinations(loadedDests);
         setDestinationId((prev) => {
           if (preselectedDestinationId) {
@@ -65,8 +65,8 @@ export default function TripBuilder({
           return prev || (loadedDests[0] ? String(loadedDests[0].id) : "");
         });
         setPitstops(loadedPits);
-        setSelectedPitstopId((prev) =>
-          prev || (loadedPits[0] ? String(loadedPits[0].id) : ""),
+        setSelectedPitstopId(
+          (prev) => prev || (loadedPits[0] ? String(loadedPits[0].id) : ""),
         );
       } catch (err) {
         if (active) setError(err.message || "Could not load trips.");
@@ -149,6 +149,17 @@ export default function TripBuilder({
     }
   }
 
+  // async function handleCopyInviteLink() {
+  //   if (!lastCreatedToken) return;
+  //   const shareUrl = `${window.location.origin}/?invite=${encodeURIComponent(lastCreatedToken)}`;
+  //   try {
+  //     await navigator.clipboard.writeText(shareUrl);
+  //     setStatusMsg("Invite link copied to clipboard.");
+  //   } catch {
+  //     setStatusMsg(`Share link: ${shareUrl}`);
+  //   }
+  // }
+
   async function handleCopyInviteLink() {
     if (!lastCreatedToken) return;
     const shareUrl = `${window.location.origin}/?invite=${encodeURIComponent(lastCreatedToken)}`;
@@ -156,13 +167,13 @@ export default function TripBuilder({
       await navigator.clipboard.writeText(shareUrl);
       setStatusMsg("Invite link copied to clipboard.");
     } catch {
-      setStatusMsg(`Share link: ${shareUrl}`);
+      window.prompt("Copy this invite link:", shareUrl);
     }
   }
 
   async function handleAcceptInvite(e) {
     e.preventDefault();
-    const tok = inviteTokenInput.trim();
+    const tok = inviteTokenInput.trim().split("invite=").pop().split("&")[0];
     if (!tok) return;
     setError("");
     setStatusMsg("");

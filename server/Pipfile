@@ -8,6 +8,14 @@ flask = "*"
 python-dotenv = "*"
 gunicorn = "*"
 pytest = "*"
+flask-cors = "*"
+flask-sqlalchemy = "*"
+flask-migrate = "*"
+psycopg = {extras = ["binary"], version = "*"}
+marshmallow = "*"
+flask-limiter = "*"
+bcrypt = "*"
+flask-jwt-extended = "*"
 
 [dev-packages]
 

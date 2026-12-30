@@ -1,0 +1,13 @@
+slug,route_slug,name,county_slug,pitstop_type,km_from_nairobi,lat,lng,notes,verification_status
+karura-gate-junction,nairobi-naivasha,Karura Forest Gateway,nairobi,rest_stop,12,-1.2333,36.8167,"Northern bypass link stop offering quick coffee, restrooms, and vehicle check before the highway climb.",unverified
+limuru-uplands-stop,nairobi-naivasha,Limuru Highland Stop,kiambu,rest_stop,32,-1.1130,36.6433,"Highland highway service hub along A104 ascent with fuel stations, hot tea, and food courts.",unverified
+great-rift-valley-viewpoint,nairobi-naivasha,Great Rift Valley Viewpoint,kiambu,viewpoint,45,-1.1444,36.6267,Panoramic viewpoint along the escarpment overlooking Mt. Longonot with craft curios and rest facilities.,unverified
+mai-mahiu-junction,nairobi-naivasha,Mai Mahiu Junction Hub,nakuru,junction_hub,58,-0.9930,36.5869,"Key valley floor transit stop connecting Naivasha and Narok routes, featuring roadside eateries and curio shops.",unverified
+athi-river-gateway,nairobi-mombasa,Athi River Service Hub,machakos,service_station,30,-1.4500,36.9833,"Outbound Mombasa Road staging area with expansive fuel stations, convenience supermarkets, and dining.",unverified
+emali-transit-hub,nairobi-mombasa,Emali Transit Hub,makueni,junction_hub,125,-2.0733,37.4644,"Major junction town branching off towards Amboseli and Loitokitok, equipped with fresh fruit stalls and fuel.",unverified
+mtito-andei-halfway,nairobi-mombasa,Mtito Andei Rest Stop,makueni,rest_stop,235,-2.6892,38.1678,"Historic midpoint stop on the Nairobi-Mombasa corridor featuring petrol stations, food courts, and truck stops.",unverified
+voi-safari-junction,nairobi-mombasa,Voi Travelers Stop,taita-taveta,rest_stop,330,-3.3945,38.5566,"Major highway hub serving Tsavo East and West visitors, complete with dining, banks, and automotive service.",unverified
+thika-interchange-hub,nairobi-mt-kenya,Thika Superhighway Hub,kiambu,rest_stop,45,-1.0333,37.0694,"High-traffic terminal interchange on Thika Superhighway offering 24hr dining, convenience retail, and fueling.",unverified
+sagana-river-crossing,nairobi-mt-kenya,Sagana River Hub,kirinyaga,adventure_hub,100,-0.6667,37.2000,"Major gateway stop on the A2 route to Mount Kenya, known for white-water rafting camps and roadside restaurants.",unverified
+kerugoya-link-stop,nairobi-mt-kenya,Kerugoya Link Stop,kirinyaga,rest_stop,125,-0.4989,37.2803,"Mount Kenya south trailhead connection point featuring highland fresh produce, tea lounges, and fuel.",unverified
+karatina-market-hub,nairobi-mt-kenya,Karatina Market Hub,nyeri,market_stop,130,-0.4811,37.1247,"Famous trading center featuring the open-air market, banking halls, dining, and transit fuel stations.",unverified

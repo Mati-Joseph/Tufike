@@ -24,7 +24,7 @@ from models import (
 trips_bp = Blueprint("trips", __name__, url_prefix="/api/v1/trips")
 
 MAX_TRIP_MEMBERS = 12
-VALID_VISITOR_CATEGORIES = ("citizen", "resident", "non-resident")
+VALID_VISITOR_CATEGORIES = ("citizen", "resident", "non_resident")
 
 
 def _is_member(trip: Trip, user_id: int, role: str) -> bool:
@@ -192,7 +192,7 @@ def create_trip():
     start_date = raw_start.strip() if isinstance(raw_start, str) else ""
     end_date = raw_end.strip() if isinstance(raw_end, str) else ""
     visitor_category = (
-        raw_visitor.strip().lower()
+        raw_visitor.strip().lower().replace("-", "_")
         if isinstance(raw_visitor, str) and raw_visitor.strip()
         else "citizen"
     )
@@ -303,7 +303,7 @@ def update_trip(trip_id: int):
     if "visitor_category" in payload and payload["visitor_category"] is not None:
         if not isinstance(payload["visitor_category"], str):
             return error_response(400, "Bad Request", "Invalid visitor_category.")
-        next_visitor = payload["visitor_category"].strip().lower()
+        next_visitor = payload["visitor_category"].strip().lower().replace("-", "_")
         if next_visitor not in VALID_VISITOR_CATEGORIES:
             return error_response(400, "Bad Request", "Invalid visitor_category.")
 
@@ -451,16 +451,19 @@ def accept_invite(token: str):
         return error_response(404, "Not Found", "Trip not found.")
 
     already_member = any(m.user_id == user.id for m in trip.members)
-    if not already_member:
-        if len(trip.members) >= MAX_TRIP_MEMBERS:
-            return error_response(
-                400,
-                "Bad Request",
-                f"Trip reached maximum member limit ({MAX_TRIP_MEMBERS}).",
-            )
-        db.session.add(
-            TripMember(trip_id=trip.id, user_id=user.id, member_role="member")
+    if already_member:
+        return error_response(
+            409, "Conflict", "You are already a member of this trip."
         )
+    if len(trip.members) >= MAX_TRIP_MEMBERS:
+        return error_response(
+            400,
+            "Bad Request",
+            f"Trip reached maximum member limit ({MAX_TRIP_MEMBERS}).",
+        )
+    db.session.add(
+        TripMember(trip_id=trip.id, user_id=user.id, member_role="member")
+    )
 
     invite.accepted_by_user_id = user.id
     invite.accepted_at = now
@@ -499,11 +502,13 @@ def toggle_trip_activity(trip_id: int, trip_activity_id: int):
             price = Decimal(str(payload["price_snapshot"]))
         except InvalidOperation:
             return error_response(400, "Bad Request", "Invalid price_snapshot.")
-        if not price.is_finite() or price < 0:
+        if not price.is_finite() or price < 0 or price > Decimal("9999999999.99"):
             return error_response(
-                400, "Bad Request", "price_snapshot must be a non-negative number."
+                400,
+                "Bad Request",
+                "price_snapshot must be between 0 and 9999999999.99.",
             )
-        ta.price_snapshot = price
+        ta.price_snapshot = price.quantize(Decimal("0.01"))
 
     db.session.commit()
     return jsonify({"data": _serialize_trip(trip)}), 200
@@ -605,3 +610,32 @@ def add_trip_pitstop(trip_id: int):
 
     db.session.commit()
     return jsonify({"data": _serialize_trip(trip)}), 201
+
+
+@trips_bp.patch("/<int:trip_id>/pitstops/<int:trip_pitstop_id>")
+@jwt_required()
+def toggle_trip_pitstop(trip_id: int, trip_pitstop_id: int):
+    _, trip, err = _require_trip_access(
+        trip_id, forbidden_message="Only trip members can update pitstops."
+    )
+    if err is not None:
+        return err
+
+    tp = db.session.scalar(
+        select(TripPitstop).where(
+            TripPitstop.id == trip_pitstop_id, TripPitstop.trip_id == trip.id
+        )
+    )
+    if tp is None:
+        return error_response(404, "Not Found", "Trip pitstop not found.")
+
+    payload, json_err = get_json_object()
+    if json_err is not None:
+        return json_err
+
+    if "selected" not in payload or not isinstance(payload["selected"], bool):
+        return error_response(400, "Bad Request", "selected must be a boolean.")
+
+    tp.selected = payload["selected"]
+    db.session.commit()
+    return jsonify({"data": _serialize_trip(trip)}), 200

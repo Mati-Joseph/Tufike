@@ -5,7 +5,7 @@ from sqlalchemy import asc, desc, func, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from extensions import db
-from models import Category, County, Destination, Fee
+from models import Category, County, Destination, DestinationRating, Fee
 from schemas import (
     CategorySchema,
     CountySchema,
@@ -46,9 +46,12 @@ def _parse_decimal_param(param_name: str) -> Decimal | None:
     if raw is None or raw.strip() == "":
         return None
     try:
-        return Decimal(raw.strip())
+        val = Decimal(raw.strip())
     except InvalidOperation:
         raise ValueError(f"Invalid decimal value for '{param_name}'")
+    if not val.is_finite() or val < 0:
+        raise ValueError(f"'{param_name}' must be a non-negative finite number")
+    return val
 
 
 @catalog_bp.get("/counties")
@@ -73,14 +76,19 @@ def list_categories():
 
 @catalog_bp.get("/destinations")
 def list_destinations():
-    page = _parse_positive_int(request.args.get("page"), default=1)
+    page = _parse_positive_int(request.args.get("page"), default=1, max_value=10000)
     per_page = _parse_positive_int(
         request.args.get("per_page"), default=DEFAULT_PER_PAGE, max_value=MAX_PER_PAGE
     )
 
     county_slug = (request.args.get("county") or "").strip().lower()
     category_slug = (request.args.get("category") or "").strip().lower()
-    visitor_category = (request.args.get("visitor_category") or "").strip().lower()
+    visitor_category = (
+        (request.args.get("visitor_category") or "")
+        .strip()
+        .lower()
+        .replace("-", "_")
+    )
     search_q = (request.args.get("q") or "").strip()[:120]
     sort_param = (request.args.get("sort") or "name").strip().lower()
 
@@ -127,7 +135,10 @@ def list_destinations():
     if needs_fee_join:
         fee_conditions = [Fee.destination_id == Destination.id]
         if visitor_category:
-            fee_conditions.append(func.lower(Fee.visitor_category) == visitor_category)
+            fee_conditions.append(
+                func.replace(func.lower(Fee.visitor_category), "-", "_")
+                == visitor_category
+            )
         if min_price is not None:
             fee_conditions.extend([Fee.amount.is_not(None), Fee.amount >= min_price])
         if max_price is not None:
@@ -161,7 +172,8 @@ def list_destinations():
         ]
         if visitor_category:
             price_conditions.append(
-                func.lower(Fee.visitor_category) == visitor_category
+                func.replace(func.lower(Fee.visitor_category), "-", "_")
+                == visitor_category
             )
         min_fee_subq = (
             select(func.min(Fee.amount))
@@ -246,7 +258,21 @@ def get_destination(destination_id: int):
             ),
             404,
         )
-    return jsonify({"data": destination_detail_schema.dump(destination)}), 200
+    avg_val, count_val = db.session.execute(
+        select(
+            func.avg(DestinationRating.score), func.count(DestinationRating.id)
+        ).where(DestinationRating.destination_id == destination_id)
+    ).one()
+    rating_count = int(count_val or 0)
+    rating_avg = (
+        round(float(avg_val), 2) if avg_val is not None and rating_count > 0 else None
+    )
+    payload = destination_detail_schema.dump(destination)
+    payload["rating_summary"] = {
+        "rating_avg": rating_avg,
+        "rating_count": rating_count,
+    }
+    return jsonify({"data": payload}), 200
 
 
 @catalog_bp.get("/openapi.json")

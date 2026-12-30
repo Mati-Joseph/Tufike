@@ -514,6 +514,9 @@ export default function TripBuilder({
 
             <div className="detail-section">
               <h4>Activities &amp; Cost Snapshots</h4>
+              <p className="subtle-meta">
+                Totals include only the activity costs you enter, not entry fees.
+              </p>
               {(activeTrip.activities || []).length === 0 ? (
                 <p className="subtle-meta">
                   No destination activities attached.
@@ -530,8 +533,7 @@ export default function TripBuilder({
                             onChange={() => handleToggleActivity(ta)}
                           />
                           <span>
-                            <strong>{ta.name}</strong> — {ta.currency}{" "}
-                            {ta.price_snapshot}
+                            <strong>{ta.name}</strong> — {Number(ta.price_snapshot) > 0 ? `${ta.currency} ${ta.price_snapshot}` : "No cost entered"}
                           </span>
                         </label>
                         <div className="inline-row">

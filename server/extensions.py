@@ -1,3 +1,4 @@
+from flask import request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
@@ -11,9 +12,13 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 migrate = Migrate()
+def client_ip():
+    """Visitor IP: Cloudflare sets this header in front of Render."""
+    return request.headers.get("CF-Connecting-IP") or get_remote_address()
+
+
 limiter = Limiter(
-    key_func=get_remote_address,
-    # default_limits=["200 per day", "60 per hour"],
+    key_func=client_ip,
     default_limits=["2000 per day", "500 per hour"],
     storage_uri="memory://",
 )

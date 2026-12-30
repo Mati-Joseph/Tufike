@@ -67,12 +67,6 @@ export default function AuthPanel({ onAuthenticated }) {
             <span>Share the plan</span>
           </li>
         </ol>
-        <div className="auth-credit">
-          <span>Built by Mati</span>
-          <a href="mailto:mati.joseph.dev@gmail.com">
-            mati.joseph.dev@gmail.com
-          </a>
-        </div>
       </aside>
 
       <div className="auth-content">

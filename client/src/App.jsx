@@ -548,6 +548,12 @@ export default function App() {
             Verify current park &amp; conservation fees with KWS, KFS, NMK, or
             county authorities before travel.
           </span>
+          <span className="footer-credit">
+            Built by Mati
+            <a href="mailto:mati.joseph.dev@gmail.com">
+              mati.joseph.dev@gmail.com
+            </a>
+          </span>
         </div>
       </footer>
     </div>

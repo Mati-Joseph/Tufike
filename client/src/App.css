@@ -253,29 +253,28 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
-.auth-credit {
+.footer-credit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 9px;
-  color: #e2ebe3;
-  font-size: 0.75rem;
+  font-size: inherit;
 }
 
-.auth-credit span {
+.footer-credit {
   font-weight: 600;
 }
 
-.auth-credit a {
+.footer-credit a {
   padding: 4px 8px;
-  border: 1px solid rgb(255 255 255 / 28%);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: inherit;
+  color: var(--accent);
   text-decoration: none;
 }
 
-.auth-credit a:hover {
-  background: rgb(255 255 255 / 10%);
+.footer-credit a:hover {
+  background: var(--bg);
   text-decoration: underline;
 }
 

@@ -1,6 +1,6 @@
 # Tufike · Kenya Trip Planner
 
-Tufike helps travellers explore destinations across Kenya, inspect verified and unverified entry/conservation fees by visitor category, plan group trips with friends, and share community travel guides.
+Tufike helps travellers explore destinations across Kenya, inspect verified and unverified entry/conservation fees by visitor category, plan group trips with friends, and share community travel guides.  
 
 ## Stack
 - **Frontend:** React + Vite (`client/`)

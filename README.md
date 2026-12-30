@@ -1,66 +1,45 @@
-# A-Tourists-Guide
+# Tufike · Kenya Trip Planner
 
-### What is it?
-This is a light web application, built to help guide tourists and help them choose where to visit.
-The user types in the county name in a search input field and on submitting, an image and some info relevant to it are displayed for the user.
-It aims to help user choose a place of interest.
+Tufike helps travellers explore destinations across Kenya, inspect verified and unverified entry/conservation fees by visitor category, plan group trips with friends, and share community travel guides.
 
----
-### Technologies used
-The backend id hosted on render while the live page website is hosted in [githubpages](https://crucialniccur.github.io/A-Tourists-Guide/).
+## Stack
+- **Frontend:** React + Vite (`client/`)
+- **Backend:** Flask, SQLAlchemy, Alembic / Flask-Migrate, Marshmallow, Flask-JWT-Extended, Flask-Limiter (`server/`)
+- **Database:** PostgreSQL (Neon in staging/production; local PostgreSQL or SQLite `:memory:` for tests)
+- **Hosting:** Vercel (`client/`) · Render (`server/`) · Cloudflare DNS
 
-Here is the link to the live page ;
-	 [Link to live page](https://crucialniccur.github.io/A-Tourists-Guide/).
+## Repository Layout
+- `client/` — React + Vite SPA (`src/App.jsx`, `src/components/`, `src/context/`, `src/services/api.js`)
+- `server/` — Flask API (`app.py`, `models.py`, `schemas.py`, `routes_*.py`, `seed.py`, `migrations/`, `tests/`)
+- `docs/` — Design system & wireframes (`docs/DESIGN.md`)
+- `legacy/` — Archived v0 vanilla app (pre-migration reference, tagged `v0-legacy`)
 
----
-### API data
-The server contains a list of the counties, each with a unique id, a name, a fun fact and a recommended tourist site.
+## Local Setup
 
-For now, the data is not complete, meaning not all counties are present but that will change.
-The currently available counties to search are : 
+### Backend (`server/`)
+1. Copy `server/.env.example` to `server/.env` and set `SECRET_KEY`, `DATABASE_URL` (double-quoted), and `CORS_ORIGINS`.
+2. Install dependencies and run migrations/seeds:
+   ```bash
+   cd server
+   pipenv install
+   pipenv run flask db upgrade
+   pipenv run python seed.py
+   pipenv run flask run
+   ```
+3. Run tests:
+   ```bash
+   cd server && pipenv run pytest -q
+   ```
 
-```
-# List of Kenyan Counties
+### Frontend (`client/`)
+1. Copy `client/.env.example` to `client/.env` (leave `VITE_API_URL` empty to use the Vite `/api` and `/health` proxy to `localhost:5000`, or set `http://localhost:5000`).
+2. Install, lint, build, and run dev server:
+   ```bash
+   cd client
+   npm install
+   npm run lint && npm run build
+   npm run dev
+   ```
 
-1. Mombasa  
-2. Kwale  
-3. Kilifi  
-4. Tana River  
-5. Lamu  
-6. Taita/Taveta  
-7. Garissa  
-8. Wajir  
-9. Mandera  
-10. Marsabit  
-11. Isiolo  
-12. Meru  
-13. Tharaka-Nithi  
-14. Embu  
-15. Kitui  
-16. Machakos  
-17. Makueni  
-18. Nyandarua  
-19. Nyeri  
-20. Kirinyaga  
-21. Murang'a  
-22. Kiambu  
-23. Turkana  
-24. West Pokot  
-25. Samburu  
-26. Trans Nzoia  
-27. Uasin Gishu  
-28. Elgeyo/Marakwet  
-29. Nandi  
-30. Baringo  
-
-```
-
-The list will be updated soon to get all counties.
-
----
-### Challenges 
-- Getting the county images was a real pain given the common free image sites were not reliable for the first time.
-  I  did lean on to [wikimedia commons](https://commons.wikimedia.org/wiki/Main_Page) where i got the images for the counties.
-- Developing the search mechanism to validate that that particular search has no error and matches the one in the server was also a challenge faced.
-
----
+## Branch Flow
+`feature/*` / `chore/*` (cut from `staging`) → `staging` → PR → `main`

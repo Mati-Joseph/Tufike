@@ -2,20 +2,35 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/useAuth";
 import { api, fetchDestinations } from "../services/api";
 
-async function fetchGuidesSnapshot(isAdmin) {
+async function fetchGuidesSnapshot(isAuthenticated, isAdmin) {
   const [guidesRes, destData] = await Promise.all([
     api.get("/api/v1/guides"),
     fetchDestinations({ page: 1, per_page: 50 }),
   ]);
-  let adminGuides = [];
-  if (isAdmin) {
-    const adminRes = await api.get("/api/v1/admin/guides");
-    adminGuides = adminRes.data?.data || [];
+
+  let myGuides = [];
+  if (isAuthenticated) {
+    const myRes = await api.get("/api/v1/guides/mine");
+    myGuides = myRes.data?.data || [];
   }
+
+  let adminGuides = [];
+  let adminFees = [];
+  if (isAdmin) {
+    const [adminRes, feesRes] = await Promise.all([
+      api.get("/api/v1/admin/guides"),
+      api.get("/api/v1/admin/fees"),
+    ]);
+    adminGuides = adminRes.data?.data || [];
+    adminFees = feesRes.data?.data || [];
+  }
+
   return {
     guides: guidesRes.data?.data || [],
     destItems: destData.items || [],
+    myGuides,
     adminGuides,
+    adminFees,
   };
 }
 
@@ -24,12 +39,17 @@ export default function GuidesAndAdminPanel() {
   const isAdmin = user?.role === "admin";
 
   const [guides, setGuides] = useState([]);
+  const [myGuides, setMyGuides] = useState([]);
   const [adminGuides, setAdminGuides] = useState([]);
+  const [adminFees, setAdminFees] = useState([]);
   const [destinations, setDestinations] = useState([]);
   const [destId, setDestId] = useState("");
   const [title, setTitle] = useState("");
   const [guideType, setGuideType] = useState("itinerary");
   const [content, setContent] = useState("");
+  const [editingGuideId, setEditingGuideId] = useState(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
   const [ratingDestId, setRatingDestId] = useState("");
   const [ratingScore, setRatingScore] = useState("5");
   const [ratingComment, setRatingComment] = useState("");
@@ -41,29 +61,37 @@ export default function GuidesAndAdminPanel() {
   const applySnapshot = useCallback((snapshot) => {
     setGuides(snapshot.guides);
     setDestinations(snapshot.destItems);
+    setMyGuides(snapshot.myGuides);
     setAdminGuides(snapshot.adminGuides);
+    setAdminFees(snapshot.adminFees);
     if (snapshot.destItems.length > 0) {
       const firstId = String(snapshot.destItems[0].id);
       setDestId((prev) => prev || firstId);
       setRatingDestId((prev) => prev || firstId);
     }
+    if (snapshot.adminFees.length > 0) {
+      const firstUnverified =
+        snapshot.adminFees.find((f) => f.verification_status !== "verified") ||
+        snapshot.adminFees[0];
+      setFeeIdInput((prev) => prev || String(firstUnverified.id));
+    }
   }, []);
 
   const loadData = useCallback(async () => {
     try {
-      const snapshot = await fetchGuidesSnapshot(isAdmin);
+      const snapshot = await fetchGuidesSnapshot(isAuthenticated, isAdmin);
       applySnapshot(snapshot);
     } catch (err) {
       setError(err.message || "Failed to load guides.");
     }
-  }, [applySnapshot, isAdmin]);
+  }, [applySnapshot, isAuthenticated, isAdmin]);
 
   useEffect(() => {
     let active = true;
 
     async function fetchPanelData() {
       try {
-        const snapshot = await fetchGuidesSnapshot(isAdmin);
+        const snapshot = await fetchGuidesSnapshot(isAuthenticated, isAdmin);
         if (active) applySnapshot(snapshot);
       } catch (err) {
         if (active) setError(err.message || "Failed to load guides.");
@@ -74,7 +102,7 @@ export default function GuidesAndAdminPanel() {
     return () => {
       active = false;
     };
-  }, [applySnapshot, isAdmin]);
+  }, [applySnapshot, isAuthenticated, isAdmin]);
 
   async function handleCreateGuide(e) {
     e.preventDefault();
@@ -93,6 +121,37 @@ export default function GuidesAndAdminPanel() {
       await loadData();
     } catch (err) {
       setError(err.message || "Could not submit guide.");
+    }
+  }
+
+  async function handleSaveGuideEdit(e) {
+    e.preventDefault();
+    if (!editingGuideId) return;
+    setError("");
+    setMessage("");
+    try {
+      await api.patch(`/api/v1/guides/${editingGuideId}`, {
+        title: editTitle,
+        content: editContent,
+      });
+      setEditingGuideId(null);
+      setMessage("Guide updated.");
+      await loadData();
+    } catch (err) {
+      setError(err.message || "Could not update guide.");
+    }
+  }
+
+  async function handleDeleteGuide(guideId) {
+    setError("");
+    setMessage("");
+    try {
+      await api.delete(`/api/v1/guides/${guideId}`);
+      if (editingGuideId === guideId) setEditingGuideId(null);
+      setMessage("Guide deleted.");
+      await loadData();
+    } catch (err) {
+      setError(err.message || "Could not delete guide.");
     }
   }
 
@@ -141,9 +200,9 @@ export default function GuidesAndAdminPanel() {
         verification_status: "verified",
         source_url: feeSourceUrl.trim() || null,
       });
-      setFeeIdInput("");
       setFeeSourceUrl("");
       setMessage("Fee marked as verified.");
+      await loadData();
     } catch (err) {
       setError(err.message || "Could not verify fee.");
     }
@@ -162,7 +221,7 @@ export default function GuidesAndAdminPanel() {
           </div>
         )}
         {message && (
-          <p role="status" aria-live="polite" className="subtle-meta">
+          <p role="status" aria-live="polite" className="status-banner">
             {message}
           </p>
         )}
@@ -250,6 +309,97 @@ export default function GuidesAndAdminPanel() {
             </div>
 
             <div className="detail-section">
+              <h3>My Submitted Guides</h3>
+              {myGuides.length === 0 ? (
+                <p className="subtle-meta">
+                  You have not submitted any guides yet.
+                </p>
+              ) : (
+                <ul className="card-list">
+                  {myGuides.map((g) => (
+                    <li key={g.id} className="sub-card">
+                      <div className="sub-card-top">
+                        <strong>{g.title}</strong>
+                        <div className="inline-row">
+                          <span
+                            className={`status-badge ${
+                              g.status === "published"
+                                ? "status-verified"
+                                : "status-unverified"
+                            }`}
+                          >
+                            {g.status}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => {
+                              setEditingGuideId(g.id);
+                              setEditTitle(g.title);
+                              setEditContent(g.content);
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-danger"
+                            onClick={() => handleDeleteGuide(g.id)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                      <p className="subtle-meta">
+                        {g.destination_name} · {g.guide_type}
+                      </p>
+                      <p>{g.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {editingGuideId && (
+                <form onSubmit={handleSaveGuideEdit} className="filter-bar">
+                  <div className="field">
+                    <label htmlFor="edit-guide-title">Edit Title</label>
+                    <input
+                      id="edit-guide-title"
+                      type="text"
+                      required
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className="field field-grow">
+                    <label htmlFor="edit-guide-content">Edit Content</label>
+                    <input
+                      id="edit-guide-content"
+                      type="text"
+                      required
+                      value={editContent}
+                      onChange={(e) => setEditContent(e.target.value)}
+                    />
+                  </div>
+                  <div className="field field-actions">
+                    <div className="inline-row">
+                      <button type="submit" className="btn-primary">
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => setEditingGuideId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            <div className="detail-section">
               <h3>Rate a Destination (1–5)</h3>
               <form onSubmit={handleSubmitRating} className="filter-bar">
                 <div className="field">
@@ -302,46 +452,72 @@ export default function GuidesAndAdminPanel() {
         {isAdmin && (
           <div className="detail-section">
             <h3>Admin Moderation Queue</h3>
-            <ul className="card-list">
-              {adminGuides.map((g) => (
-                <li key={g.id} className="sub-card">
-                  <div className="sub-card-top">
-                    <strong>
-                      {g.title} ({g.status})
-                    </strong>
-                    <div className="category-row">
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        onClick={() => handleModerate(g.id, "published")}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() => handleModerate(g.id, "rejected")}
-                      >
-                        Reject
-                      </button>
+            {adminGuides.length === 0 ? (
+              <p className="subtle-meta">No community guides submitted yet.</p>
+            ) : (
+              <ul className="card-list">
+                {adminGuides.map((g) => (
+                  <li key={g.id} className="sub-card">
+                    <div className="sub-card-top">
+                      <strong>
+                        {g.title} ({g.status})
+                      </strong>
+                      <div className="inline-row">
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => handleModerate(g.id, "published")}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => handleModerate(g.id, "rejected")}
+                        >
+                          Reject
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <p>{g.content}</p>
-                </li>
-              ))}
-            </ul>
+                    <p className="subtle-meta">
+                      {g.destination_name} · By{" "}
+                      {g.author_name || `User #${g.author_id}`}
+                    </p>
+                    <p>{g.content}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
 
+            <h3>Verify Entry Fees</h3>
             <form onSubmit={handleVerifyFee} className="filter-bar">
-              <div className="field field-sm">
-                <label htmlFor="admin-fee-id">Fee ID</label>
-                <input
-                  id="admin-fee-id"
-                  type="number"
-                  min="1"
-                  required
-                  value={feeIdInput}
-                  onChange={(e) => setFeeIdInput(e.target.value)}
-                />
+              <div className="field field-grow">
+                <label htmlFor="admin-fee-id">Fee Entry</label>
+                {adminFees.length > 0 ? (
+                  <select
+                    id="admin-fee-id"
+                    value={feeIdInput}
+                    onChange={(e) => setFeeIdInput(e.target.value)}
+                  >
+                    {adminFees.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        #{f.id} {f.destination_name} · {f.visitor_category}{" "}
+                        {f.age_group} (
+                        {f.amount ? `${f.currency} ${f.amount}` : "Unpriced"}) [
+                        {f.verification_status}]
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="admin-fee-id"
+                    type="number"
+                    min="1"
+                    required
+                    value={feeIdInput}
+                    onChange={(e) => setFeeIdInput(e.target.value)}
+                  />
+                )}
               </div>
               <div className="field field-grow">
                 <label htmlFor="admin-fee-source">Source URL</label>

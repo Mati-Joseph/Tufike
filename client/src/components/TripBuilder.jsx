@@ -2,21 +2,29 @@ import { useEffect, useState } from "react";
 import { api, fetchDestinations } from "../services/api";
 import { useAuth } from "../context/useAuth";
 
-export default function TripBuilder() {
+export default function TripBuilder({
+  preselectedDestinationId = null,
+  initialInviteToken = "",
+}) {
   const { isAuthenticated, user } = useAuth();
   const [trips, setTrips] = useState([]);
   const [destinations, setDestinations] = useState([]);
   const [pitstops, setPitstops] = useState([]);
   const [activeTripId, setActiveTripId] = useState(null);
   const [title, setTitle] = useState("");
-  const [destinationId, setDestinationId] = useState("");
+  const [destinationId, setDestinationId] = useState(
+    preselectedDestinationId ? String(preselectedDestinationId) : "",
+  );
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [visitorCategory, setVisitorCategory] = useState("citizen");
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteTokenInput, setInviteTokenInput] = useState("");
+  const [inviteTokenInput, setInviteTokenInput] = useState(
+    initialInviteToken || "",
+  );
   const [lastCreatedToken, setLastCreatedToken] = useState("");
   const [selectedPitstopId, setSelectedPitstopId] = useState("");
+  const [priceDrafts, setPriceDrafts] = useState({});
   const [loading, setLoading] = useState(Boolean(isAuthenticated));
   const [error, setError] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
@@ -24,7 +32,9 @@ export default function TripBuilder() {
   const activeTrip =
     trips.find((t) => t.id === activeTripId) || trips[0] || null;
   const isOwner = Boolean(
-    activeTrip && user && activeTrip.owner_id === user.id,
+    activeTrip &&
+      user &&
+      (activeTrip.owner_id === user.id || user.role === "admin"),
   );
 
   useEffect(() => {
@@ -48,9 +58,12 @@ export default function TripBuilder() {
         setTrips(loadedTrips);
         setActiveTripId((prev) => prev ?? (loadedTrips[0]?.id ?? null));
         setDestinations(loadedDests);
-        setDestinationId((prev) =>
-          prev || (loadedDests[0] ? String(loadedDests[0].id) : ""),
-        );
+        setDestinationId((prev) => {
+          if (preselectedDestinationId) {
+            return String(preselectedDestinationId);
+          }
+          return prev || (loadedDests[0] ? String(loadedDests[0].id) : "");
+        });
         setPitstops(loadedPits);
         setSelectedPitstopId((prev) =>
           prev || (loadedPits[0] ? String(loadedPits[0].id) : ""),
@@ -66,7 +79,7 @@ export default function TripBuilder() {
     return () => {
       active = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, preselectedDestinationId]);
 
   function upsertTrip(updated) {
     setTrips((prev) => {
@@ -100,6 +113,21 @@ export default function TripBuilder() {
     }
   }
 
+  async function handleDeleteTrip() {
+    if (!activeTrip) return;
+    setError("");
+    setStatusMsg("");
+    try {
+      await api.delete(`/api/v1/trips/${activeTrip.id}`);
+      const remaining = trips.filter((t) => t.id !== activeTrip.id);
+      setTrips(remaining);
+      setActiveTripId(remaining[0]?.id ?? null);
+      setStatusMsg("Trip deleted.");
+    } catch (err) {
+      setError(err.message || "Failed to delete trip.");
+    }
+  }
+
   async function handleCreateInvite(e) {
     e.preventDefault();
     if (!activeTrip) return;
@@ -121,6 +149,17 @@ export default function TripBuilder() {
     }
   }
 
+  async function handleCopyInviteLink() {
+    if (!lastCreatedToken) return;
+    const shareUrl = `${window.location.origin}/?invite=${encodeURIComponent(lastCreatedToken)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setStatusMsg("Invite link copied to clipboard.");
+    } catch {
+      setStatusMsg(`Share link: ${shareUrl}`);
+    }
+  }
+
   async function handleAcceptInvite(e) {
     e.preventDefault();
     const tok = inviteTokenInput.trim();
@@ -128,7 +167,9 @@ export default function TripBuilder() {
     setError("");
     setStatusMsg("");
     try {
-      const { data } = await api.post(`/api/v1/trips/invites/${tok}/accept`);
+      const { data } = await api.post(
+        `/api/v1/trips/invites/${encodeURIComponent(tok)}/accept`,
+      );
       upsertTrip(data.data);
       setInviteTokenInput("");
       setStatusMsg("Joined trip.");
@@ -151,6 +192,24 @@ export default function TripBuilder() {
     }
   }
 
+  async function handleSaveActivityPrice(tripActivity) {
+    if (!activeTrip) return;
+    const rawDraft =
+      priceDrafts[tripActivity.id] ?? tripActivity.price_snapshot ?? "0";
+    setError("");
+    setStatusMsg("");
+    try {
+      const { data } = await api.patch(
+        `/api/v1/trips/${activeTrip.id}/activities/${tripActivity.id}`,
+        { price_snapshot: rawDraft },
+      );
+      upsertTrip(data.data);
+      setStatusMsg(`Updated cost for ${tripActivity.name}.`);
+    } catch (err) {
+      setError(err.message || "Failed to update activity cost.");
+    }
+  }
+
   async function handleAddPitstop(e) {
     e.preventDefault();
     if (!activeTrip || !selectedPitstopId) return;
@@ -170,6 +229,20 @@ export default function TripBuilder() {
     }
   }
 
+  async function handleTogglePitstop(tp) {
+    if (!activeTrip) return;
+    setError("");
+    try {
+      const { data } = await api.patch(
+        `/api/v1/trips/${activeTrip.id}/pitstops/${tp.id}`,
+        { selected: !tp.selected },
+      );
+      upsertTrip(data.data);
+    } catch (err) {
+      setError(err.message || "Failed to update pitstop.");
+    }
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="state-box">
@@ -180,6 +253,10 @@ export default function TripBuilder() {
       </div>
     );
   }
+
+  const activeDest = activeTrip
+    ? destinations.find((d) => d.id === activeTrip.destination_id)
+    : null;
 
   return (
     <section aria-labelledby="trip-builder-heading" className="detail-view">
@@ -199,7 +276,7 @@ export default function TripBuilder() {
         )}
 
         {statusMsg && (
-          <p role="status" aria-live="polite" className="subtle-meta">
+          <p role="status" aria-live="polite" className="status-banner">
             {statusMsg}
           </p>
         )}
@@ -259,7 +336,7 @@ export default function TripBuilder() {
             >
               <option value="citizen">Citizen</option>
               <option value="resident">Resident</option>
-              <option value="non-resident">Non-resident</option>
+              <option value="non_resident">Non-resident</option>
             </select>
           </div>
           <div className="field field-actions">
@@ -306,24 +383,45 @@ export default function TripBuilder() {
 
         {activeTrip && (
           <div className="detail-section">
-            <h3>
-              {activeTrip.title} —{" "}
-              {activeTrip.destination_name || "Destination"}
-            </h3>
-            <p className="subtle-meta">
-              Dates: {activeTrip.start_date} to {activeTrip.end_date} · Members:{" "}
-              {activeTrip.cost_summary?.member_count} · Total:{" "}
-              <strong>
-                {activeTrip.cost_summary?.currency}{" "}
-                {activeTrip.cost_summary?.total_cost}
-              </strong>{" "}
-              (
-              <strong>
-                {activeTrip.cost_summary?.currency}{" "}
-                {activeTrip.cost_summary?.cost_per_person}
-              </strong>{" "}
-              per person)
-            </p>
+            <div className="detail-header">
+              <div>
+                <h3>
+                  {activeTrip.title} —{" "}
+                  {activeTrip.destination_name || "Destination"}
+                </h3>
+                <p className="subtle-meta">
+                  Dates: {activeTrip.start_date} to {activeTrip.end_date} ·
+                  Tier: {activeTrip.visitor_category} · Members:{" "}
+                  {activeTrip.cost_summary?.member_count} · Total:{" "}
+                  <strong>
+                    {activeTrip.cost_summary?.currency}{" "}
+                    {activeTrip.cost_summary?.total_cost}
+                  </strong>{" "}
+                  (
+                  <strong>
+                    {activeTrip.cost_summary?.currency}{" "}
+                    {activeTrip.cost_summary?.cost_per_person}
+                  </strong>{" "}
+                  per person)
+                </p>
+                {activeDest?.min_fee_amount && (
+                  <p className="subtle-meta">
+                    Destination entry fee reference: from KES{" "}
+                    {Number(activeDest.min_fee_amount).toLocaleString("en-KE")}{" "}
+                    (verify at gate).
+                  </p>
+                )}
+              </div>
+              {isOwner && (
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={handleDeleteTrip}
+                >
+                  Delete Trip
+                </button>
+              )}
+            </div>
 
             <div className="detail-section">
               <h4>Members</h4>
@@ -358,14 +456,23 @@ export default function TripBuilder() {
               )}
 
               {lastCreatedToken && (
-                <p className="subtle-meta">
-                  Invite token: <code>{lastCreatedToken}</code>
-                </p>
+                <div className="inline-row">
+                  <span className="subtle-meta">
+                    Invite token: <code>{lastCreatedToken}</code>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={handleCopyInviteLink}
+                  >
+                    Copy Share Link
+                  </button>
+                </div>
               )}
             </div>
 
             <div className="detail-section">
-              <h4>Activities</h4>
+              <h4>Activities &amp; Cost Snapshots</h4>
               {(activeTrip.activities || []).length === 0 ? (
                 <p className="subtle-meta">
                   No destination activities attached.
@@ -374,17 +481,44 @@ export default function TripBuilder() {
                 <ul className="card-list">
                   {activeTrip.activities.map((ta) => (
                     <li key={ta.id} className="sub-card">
-                      <label className="consent-row">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(ta.selected)}
-                          onChange={() => handleToggleActivity(ta)}
-                        />
-                        <span>
-                          <strong>{ta.name}</strong> — {ta.currency}{" "}
-                          {ta.price_snapshot}
-                        </span>
-                      </label>
+                      <div className="sub-card-top">
+                        <label className="consent-row">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(ta.selected)}
+                            onChange={() => handleToggleActivity(ta)}
+                          />
+                          <span>
+                            <strong>{ta.name}</strong> — {ta.currency}{" "}
+                            {ta.price_snapshot}
+                          </span>
+                        </label>
+                        <div className="inline-row">
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            aria-label={`Price for ${ta.name}`}
+                            className="price-input"
+                            value={
+                              priceDrafts[ta.id] ?? ta.price_snapshot ?? "0.00"
+                            }
+                            onChange={(e) =>
+                              setPriceDrafts((prev) => ({
+                                ...prev,
+                                [ta.id]: e.target.value,
+                              }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => handleSaveActivityPrice(ta)}
+                          >
+                            Save Cost
+                          </button>
+                        </div>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -415,11 +549,22 @@ export default function TripBuilder() {
                 </div>
               </form>
 
-              <ul className="subtle-list">
+              <ul className="card-list">
                 {(activeTrip.pitstops || []).map((tp) => (
-                  <li key={tp.id}>
-                    {tp.name} ({tp.route_key}) —{" "}
-                    {tp.selected ? "Included" : "Skipped"}
+                  <li key={tp.id} className="sub-card">
+                    <div className="sub-card-top">
+                      <span>
+                        <strong>{tp.name}</strong> ({tp.route_key}) —{" "}
+                        {tp.selected ? "Included" : "Skipped"}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => handleTogglePitstop(tp)}
+                      >
+                        {tp.selected ? "Skip" : "Include"}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

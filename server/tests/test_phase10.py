@@ -433,3 +433,117 @@ def test_e2e_full_user_and_admin_journey(client, security_app):
     )
     assert verify_res.status_code == 200
     assert verify_res.get_json()["data"]["verification_status"] == "verified"
+
+    # 5. Verify new read/toggle endpoints in the same flow
+    my_guides = client.get("/api/v1/guides/mine", headers=traveller_headers)
+    assert my_guides.status_code == 200
+    assert my_guides.get_json()["count"] == 1
+
+    dest_ratings = client.get(f"/api/v1/destinations/{dest_id}/ratings")
+    assert dest_ratings.status_code == 200
+    assert dest_ratings.get_json()["summary"] == {"rating_avg": 5.0, "rating_count": 1}
+
+    detail_with_rating = client.get(f"/api/v1/destinations/{dest_id}")
+    assert detail_with_rating.status_code == 200
+    assert detail_with_rating.get_json()["data"]["rating_summary"] == {
+        "rating_avg": 5.0,
+        "rating_count": 1,
+    }
+
+    tp_id = pit_res.get_json()["data"]["pitstops"][0]["id"]
+    toggle_pit = client.patch(
+        f"/api/v1/trips/{trip_id}/pitstops/{tp_id}",
+        headers=traveller_headers,
+        json={"selected": False},
+    )
+    assert toggle_pit.status_code == 200
+    assert toggle_pit.get_json()["data"]["pitstops"][0]["selected"] is False
+
+
+def test_review_edge_cases_and_admin_fee_list(client, security_app):
+    _, dest_id, _, _ = security_app
+    alice_token = _login(client, "alice@example.com", "AlicePass123")
+    bob_token = _login(client, "bob@example.com", "BobPass123")
+    admin_token = _login(client, "admin@tufike.ke", "AdminPass123")
+    alice_headers = {"Authorization": f"Bearer {alice_token}"}
+    bob_headers = {"Authorization": f"Bearer {bob_token}"}
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # Catalog query validation: negative/NaN price rejected, huge page clamped
+    assert client.get("/api/v1/destinations?min_price=NaN").status_code == 400
+    assert client.get("/api/v1/destinations?min_price=-10").status_code == 400
+    huge_page = client.get("/api/v1/destinations?page=99999999999999999999")
+    assert huge_page.status_code == 200
+    assert huge_page.get_json()["pagination"]["page"] == 10000
+
+    # Admin fee queue requires admin role
+    assert client.get("/api/v1/admin/fees").status_code == 401
+    assert client.get("/api/v1/admin/fees", headers=alice_headers).status_code == 403
+    fees_res = client.get("/api/v1/admin/fees", headers=admin_headers)
+    assert fees_res.status_code == 200
+    assert fees_res.get_json()["count"] >= 1
+
+    # Owner cannot accidentally burn an open invite; non-member can still accept it
+    trip_res = client.post(
+        "/api/v1/trips",
+        headers=alice_headers,
+        json={
+            "title": "Open Invite Trip",
+            "destination_id": dest_id,
+            "start_date": "2026-12-26",
+            "end_date": "2026-12-27",
+        },
+    )
+    trip = trip_res.get_json()["data"]
+    trip_id = trip["id"]
+    act_id = trip["activities"][0]["id"]
+
+    inv_res = client.post(
+        f"/api/v1/trips/{trip_id}/invites", headers=alice_headers, json={}
+    )
+    open_token = inv_res.get_json()["data"]["token"]
+
+    self_accept = client.post(
+        f"/api/v1/trips/invites/{open_token}/accept", headers=alice_headers
+    )
+    assert self_accept.status_code == 409
+
+    bob_accept = client.post(
+        f"/api/v1/trips/invites/{open_token}/accept", headers=bob_headers
+    )
+    assert bob_accept.status_code == 200
+
+    # Overflow price_snapshot returns 400 cleanly
+    overflow_price = client.patch(
+        f"/api/v1/trips/{trip_id}/activities/{act_id}",
+        headers=alice_headers,
+        json={"price_snapshot": "999999999999999"},
+    )
+    assert overflow_price.status_code == 400
+
+
+def test_seed_parses_comma_fees_and_non_resident_filter(security_app):
+    from decimal import Decimal
+    from seed import seed_all
+
+    flask_app, _, _, _ = security_app
+    with flask_app.app_context():
+        seed_all()
+        nnp = db.session.scalar(
+            db.select(Destination).filter_by(slug="nairobi-national-park")
+        )
+        assert nnp is not None
+        citizen_adult = [
+            f
+            for f in nnp.fees
+            if f.visitor_category == "citizen" and f.age_group == "adult"
+        ]
+        assert any(f.amount == Decimal("1000.00") for f in citizen_adult)
+
+    client = flask_app.test_client()
+    hyphen = client.get("/api/v1/destinations?visitor_category=non-resident")
+    underscore = client.get("/api/v1/destinations?visitor_category=non_resident")
+    assert hyphen.status_code == 200
+    assert underscore.status_code == 200
+    assert hyphen.get_json()["pagination"]["total"] == underscore.get_json()["pagination"]["total"]
+    assert hyphen.get_json()["pagination"]["total"] > 0

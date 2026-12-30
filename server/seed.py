@@ -40,7 +40,7 @@ def _parse_decimal(val: str | None) -> Decimal | None:
     if val is None or val.strip() == "":
         return None
     try:
-        return Decimal(val.strip())
+        return Decimal(val.strip().replace(",", ""))
     except InvalidOperation:
         return None
 
@@ -227,13 +227,14 @@ def seed_all(seed_dir: Path = SEED_DIR) -> dict[str, int]:
                 season_tier=season_tier,
             )
         )
+        parsed_amount = _parse_decimal(row.get("amount"))
         if existing is None:
             db.session.add(
                 Fee(
                     destination_id=dest.id,
                     visitor_category=visitor_category,
                     age_group=age_group,
-                    amount=_parse_decimal(row.get("amount")),
+                    amount=parsed_amount,
                     currency=_clean_str(row.get("currency")) or "KES",
                     season_tier=season_tier,
                     verification_status=_clean_str(row.get("verification_status"))
@@ -244,6 +245,8 @@ def seed_all(seed_dir: Path = SEED_DIR) -> dict[str, int]:
                 )
             )
             counts["fees"] += 1
+        elif existing.amount is None and parsed_amount is not None:
+            existing.amount = parsed_amount
 
     # 6. Destination Images
     for row in _read_csv("destination_images.csv"):

@@ -104,6 +104,10 @@ def create_guide():
         return error_response(
             400, "Bad Request", "guide_type must be at most 48 characters."
         )
+    if len(content) > 10000:
+        return error_response(
+            400, "Bad Request", "content must be at most 10000 characters."
+        )
 
     destination_id, id_err = parse_int_field(raw_dest_id, "destination_id", min_value=1)
     if id_err is not None:
@@ -124,6 +128,26 @@ def create_guide():
     db.session.add(post)
     db.session.commit()
     return jsonify({"data": _serialize_guide(post)}), 201
+
+
+@guides_admin_bp.get("/guides/mine")
+@jwt_required()
+def list_my_guides():
+    user = get_current_user()
+    if user is None:
+        return error_response(401, "Unauthorized", "User not found.")
+
+    stmt = (
+        select(GuidePost)
+        .options(selectinload(GuidePost.author), selectinload(GuidePost.destination))
+        .where(GuidePost.author_id == user.id)
+        .order_by(GuidePost.id.desc())
+    )
+    posts = db.session.scalars(stmt).all()
+    return (
+        jsonify({"data": [_serialize_guide(p) for p in posts], "count": len(posts)}),
+        200,
+    )
 
 
 @guides_admin_bp.patch("/guides/<int:guide_id>")
@@ -168,7 +192,12 @@ def update_guide(guide_id: int):
     if "content" in payload and payload["content"] is not None:
         if not isinstance(payload["content"], str) or not payload["content"].strip():
             return error_response(400, "Bad Request", "content cannot be empty.")
-        post.content = payload["content"].strip()
+        cleaned_content = payload["content"].strip()
+        if len(cleaned_content) > 10000:
+            return error_response(
+                400, "Bad Request", "content must be at most 10000 characters."
+            )
+        post.content = cleaned_content
     if "status" in payload and is_admin:
         if not isinstance(payload["status"], str):
             return error_response(400, "Bad Request", "Invalid guide status.")
@@ -227,6 +256,10 @@ def upsert_destination_rating(destination_id: int):
     if raw_comment is not None and not isinstance(raw_comment, str):
         return error_response(400, "Bad Request", "comment must be a string.")
     comment = raw_comment.strip() if isinstance(raw_comment, str) else ""
+    if len(comment) > 2000:
+        return error_response(
+            400, "Bad Request", "comment must be at most 2000 characters."
+        )
     comment_val = comment or None
 
     existing = db.session.scalar(
@@ -270,6 +303,42 @@ def upsert_destination_rating(destination_id: int):
     )
 
 
+@guides_admin_bp.get("/destinations/<int:destination_id>/ratings")
+def list_destination_ratings(destination_id: int):
+    dest = db.session.get(Destination, destination_id)
+    if dest is None:
+        return error_response(404, "Not Found", "Destination not found.")
+
+    ratings = db.session.scalars(
+        select(DestinationRating)
+        .options(selectinload(DestinationRating.user))
+        .where(DestinationRating.destination_id == dest.id)
+        .order_by(DestinationRating.id.desc())
+        .limit(20)
+    ).all()
+    return (
+        jsonify(
+            {
+                "data": [
+                    {
+                        "id": r.id,
+                        "destination_id": r.destination_id,
+                        "author_name": r.user.full_name if r.user else None,
+                        "score": r.score,
+                        "comment": r.comment,
+                        "created_at": (
+                            r.created_at.isoformat() if r.created_at else None
+                        ),
+                    }
+                    for r in ratings
+                ],
+                "summary": _rating_summary(dest.id),
+            }
+        ),
+        200,
+    )
+
+
 @guides_admin_bp.get("/admin/guides")
 @roles_required("admin")
 def admin_list_guides():
@@ -309,6 +378,52 @@ def admin_moderate_guide(guide_id: int):
     post.status = decision
     db.session.commit()
     return jsonify({"data": _serialize_guide(post)}), 200
+
+
+@guides_admin_bp.get("/admin/fees")
+@roles_required("admin")
+def admin_list_fees():
+    status_filter = (request.args.get("verification_status") or "").strip().lower()
+    dest_id_raw = request.args.get("destination_id")
+
+    stmt = select(Fee).options(selectinload(Fee.destination))
+    if status_filter:
+        stmt = stmt.where(func.lower(Fee.verification_status) == status_filter)
+    if dest_id_raw:
+        dest_id, id_err = parse_int_field(dest_id_raw, "destination_id", min_value=1)
+        if id_err is not None:
+            return id_err
+        stmt = stmt.where(Fee.destination_id == dest_id)
+
+    fees = db.session.scalars(
+        stmt.order_by(Fee.verification_status.desc(), Fee.id.asc()).limit(100)
+    ).all()
+    return (
+        jsonify(
+            {
+                "data": [
+                    {
+                        "id": f.id,
+                        "destination_id": f.destination_id,
+                        "destination_name": (
+                            f.destination.name if f.destination else None
+                        ),
+                        "visitor_category": f.visitor_category,
+                        "age_group": f.age_group,
+                        "season_tier": f.season_tier,
+                        "amount": str(f.amount) if f.amount is not None else None,
+                        "currency": f.currency,
+                        "verification_status": f.verification_status,
+                        "source_url": f.source_url,
+                        "verified_at": f.verified_at,
+                    }
+                    for f in fees
+                ],
+                "count": len(fees),
+            }
+        ),
+        200,
+    )
 
 
 @guides_admin_bp.patch("/admin/fees/<int:fee_id>/verify")

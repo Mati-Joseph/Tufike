@@ -71,6 +71,11 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
+  async function deleteAccount(password) {
+    await api.delete("/api/v1/auth/account", { data: { password } });
+    persistToken("");
+  }
+
   function logout() {
     persistToken("");
   }
@@ -84,6 +89,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user && token),
         login,
         register,
+        deleteAccount,
         logout,
       }}
     >

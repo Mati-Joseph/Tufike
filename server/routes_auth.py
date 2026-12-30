@@ -2,12 +2,21 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 
 from auth_utils import get_current_user, hash_password, roles_required, verify_password
 from extensions import db, limiter
 from http_utils import error_response, get_json_object
-from models import User
+from models import (
+    DestinationRating,
+    GuidePost,
+    Invite,
+    Trip,
+    TripActivity,
+    TripMember,
+    TripPitstop,
+    User,
+)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/v1/auth")
 
@@ -152,3 +161,60 @@ def me():
 def admin_check():
     user = get_current_user()
     return jsonify({"ok": True, "role": user.role, "user": user.to_safe_dict()}), 200
+
+
+@auth_bp.delete("/account")
+@jwt_required()
+@limiter.limit("5 per minute")
+def delete_account():
+    payload, err = get_json_object()
+    if err is not None:
+        return err
+
+    raw_password = payload.get("password")
+    password = raw_password if isinstance(raw_password, str) else ""
+
+    user = get_current_user()
+    if user is None:
+        return error_response(401, "Unauthorized", "User not found.")
+    if not verify_password(password, user.password_hash):
+        return error_response(401, "Unauthorized", "Incorrect password.")
+
+    owned_trip_ids = list(
+        db.session.scalars(select(Trip.id).where(Trip.owner_id == user.id))
+    )
+    if owned_trip_ids:
+        db.session.execute(
+            delete(TripPitstop).where(TripPitstop.trip_id.in_(owned_trip_ids))
+        )
+        db.session.execute(
+            delete(TripActivity).where(TripActivity.trip_id.in_(owned_trip_ids))
+        )
+        db.session.execute(
+            delete(Invite).where(Invite.trip_id.in_(owned_trip_ids))
+        )
+        db.session.execute(
+            delete(TripMember).where(TripMember.trip_id.in_(owned_trip_ids))
+        )
+        db.session.execute(delete(Trip).where(Trip.id.in_(owned_trip_ids)))
+
+    db.session.execute(delete(TripMember).where(TripMember.user_id == user.id))
+    db.session.execute(
+        delete(Invite).where(
+            func.lower(Invite.email) == func.lower(user.email)
+        )
+    )
+    db.session.execute(
+        update(Invite)
+        .where(Invite.accepted_by_user_id == user.id)
+        .values(accepted_by_user_id=None)
+    )
+    db.session.execute(
+        delete(GuidePost).where(GuidePost.author_id == user.id)
+    )
+    db.session.execute(
+        delete(DestinationRating).where(DestinationRating.user_id == user.id)
+    )
+    db.session.delete(user)
+    db.session.commit()
+    return jsonify({"message": "Account deleted."}), 200

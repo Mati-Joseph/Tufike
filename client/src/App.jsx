@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./App.css";
+import AccountPanel from "./components/AccountPanel";
 import AuthPanel from "./components/AuthPanel";
 import DestinationDetail from "./components/DestinationDetail";
 import GuidesAndAdminPanel from "./components/GuidesAndAdminPanel";
@@ -179,6 +180,17 @@ export default function App() {
                 </span>
                 <button
                   type="button"
+                  className={
+                    activeTab === "account"
+                      ? "btn-primary"
+                      : "btn-secondary"
+                  }
+                  onClick={() => setActiveTab("account")}
+                >
+                  Account
+                </button>
+                <button
+                  type="button"
                   className="btn-secondary"
                   onClick={() => logout()}
                 >
@@ -204,6 +216,14 @@ export default function App() {
         {activeTab === "auth" && (
           <AuthPanel onAuthenticated={() => setActiveTab("catalog")} />
         )}
+        {activeTab === "account" &&
+          (isAuthenticated ? (
+            <AccountPanel onDeleted={() => setActiveTab("catalog")} />
+          ) : (
+            <AuthPanel
+              onAuthenticated={() => setActiveTab("account")}
+            />
+          ))}
         {activeTab === "trips" && (
           <ProtectedRoute
             fallback={<AuthPanel onAuthenticated={() => setActiveTab("trips")} />}

@@ -66,7 +66,35 @@ export async function fetchDestinations(params = {}) {
   };
 }
 
+export function safeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchDestinationById(destinationId) {
   const { data } = await api.get(`/api/v1/destinations/${destinationId}`);
   return data.data;
+}
+
+export async function fetchDestinationRatings(destinationId) {
+  const { data } = await api.get(
+    `/api/v1/destinations/${destinationId}/ratings`,
+  );
+  return {
+    items: data.data || [],
+    summary: data.summary || { rating_avg: null, rating_count: 0 },
+  };
+}
+
+export async function fetchPublishedGuides(destinationId) {
+  const params = destinationId ? { destination_id: destinationId } : {};
+  const { data } = await api.get("/api/v1/guides", { params });
+  return data.data || [];
 }

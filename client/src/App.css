@@ -1,18 +1,25 @@
 :root {
-  --bg: #f6f7f4;
+  --bg: #f8f9f6;
   --surface: #ffffff;
   --surface-subtle: #eef1eb;
-  --text: #162019;
-  --text-muted: #4b5b50;
-  --border: #d5dcd2;
-  --accent: #14532d;
-  --accent-hover: #0f3f22;
+  --text: #141a17;
+  --text-muted: #526059;
+  --border: #dce3df;
+  --accent: #1b5e3a;
+  --accent-hover: #14472c;
   --accent-contrast: #ffffff;
+  --terracotta: #c85a17;
+  --terracotta-hover: #a64810;
+  --verified-bg: #dcfce7;
+  --verified-text: #1e7e48;
   --warn-bg: #fef3c7;
-  --warn-text: #78350f;
+  --warn-text: #a16207;
   --err-bg: #fef2f2;
   --err-border: #fca5a5;
-  --err-text: #991b1b;
+  --err-text: #b91c1c;
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
 }
 
 * {
@@ -21,15 +28,17 @@
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
 }
 
 .app-shell {
@@ -41,11 +50,12 @@ body {
 .site-header {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 1.25rem 1rem;
+  padding: 1.15rem 1rem;
 }
 
 .header-inner,
-.main-content {
+.main-content,
+.footer-inner {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
@@ -62,15 +72,15 @@ body {
 .brand-kicker {
   margin: 0 0 0.25rem;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--accent);
 }
 
 .site-header h1 {
   margin: 0;
-  font-size: clamp(1.45rem, 3vw, 2rem);
+  font-size: clamp(1.4rem, 3vw, 1.95rem);
 }
 
 .header-note,
@@ -89,6 +99,7 @@ body {
 
 .nav-user {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
@@ -98,15 +109,52 @@ body {
   flex: 1;
 }
 
+.site-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 1rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .filter-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   gap: 0.85rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 1rem;
   margin-bottom: 1.25rem;
+}
+
+.auth-form {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 460px;
+}
+
+.consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.consent-row input[type="checkbox"] {
+  margin-top: 0.2rem;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
 }
 
 .field {
@@ -122,7 +170,8 @@ body {
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   min-height: 40px;
   padding: 0.45rem 0.65rem;
@@ -130,11 +179,25 @@ body {
   border-radius: 7px;
   background: var(--surface);
   color: var(--text);
+  font-family: inherit;
   font-size: 0.95rem;
+}
+
+.price-input {
+  width: 115px;
+  min-height: 36px;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
 }
 
 .field input:focus-visible,
 .field select:focus-visible,
+.field textarea:focus-visible,
+.price-input:focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--accent);
@@ -146,7 +209,9 @@ a:focus-visible {
 }
 
 .btn-primary,
-.btn-secondary {
+.btn-secondary,
+.btn-accent,
+.btn-danger {
   min-height: 40px;
   padding: 0.5rem 0.95rem;
   border-radius: 7px;
@@ -165,6 +230,16 @@ a:focus-visible {
   background: var(--accent-hover);
 }
 
+.btn-accent {
+  background: var(--terracotta);
+  color: var(--accent-contrast);
+  border: 1px solid var(--terracotta);
+}
+
+.btn-accent:hover {
+  background: var(--terracotta-hover);
+}
+
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
@@ -173,6 +248,12 @@ a:focus-visible {
 
 .btn-secondary:hover {
   background: var(--surface-subtle);
+}
+
+.btn-danger {
+  background: var(--err-bg);
+  color: var(--err-text);
+  border: 1px solid var(--err-border);
 }
 
 button:disabled {
@@ -203,6 +284,22 @@ button:disabled {
   gap: 0.65rem;
 }
 
+.card-thumb {
+  width: 100%;
+  height: 165px;
+  object-fit: cover;
+  border-radius: 7px;
+  background: var(--surface-subtle);
+}
+
+.detail-hero-img {
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
 .card-meta-top {
   display: flex;
   justify-content: space-between;
@@ -227,10 +324,12 @@ button:disabled {
 }
 
 .category-row,
-.meta-pills {
+.meta-pills,
+.inline-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .tag,
@@ -245,6 +344,12 @@ button:disabled {
 .pill-warn {
   background: var(--warn-bg);
   color: var(--warn-text);
+  font-weight: 600;
+}
+
+.rating-pill {
+  background: var(--verified-bg);
+  color: var(--verified-text);
   font-weight: 600;
 }
 
@@ -289,6 +394,16 @@ button:disabled {
   color: var(--err-text);
 }
 
+.status-banner {
+  background: var(--verified-bg);
+  color: var(--verified-text);
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
 .skeleton-card {
   gap: 0.75rem;
 }
@@ -314,6 +429,14 @@ button:disabled {
   gap: 1rem;
 }
 
+.detail-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .detail-card {
   padding: 1.5rem;
   gap: 1rem;
@@ -323,6 +446,7 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 0.75rem;
 }
 
@@ -386,8 +510,8 @@ th {
 }
 
 .status-verified {
-  background: #dcfce7;
-  color: #14532d;
+  background: var(--verified-bg);
+  color: var(--verified-text);
 }
 
 .status-unverified {
@@ -413,6 +537,7 @@ th {
 
 .sub-card-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
@@ -428,4 +553,10 @@ th {
   padding-left: 1.25rem;
   font-size: 0.86rem;
   color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .detail-card {
+    padding: 1rem;
+  }
 }

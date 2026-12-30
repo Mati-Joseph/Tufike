@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
-import { fetchDestinationById } from "../services/api";
-
-function safeExternalUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? parsed.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
+import {
+  fetchDestinationById,
+  fetchDestinationRatings,
+  fetchPublishedGuides,
+  safeExternalUrl,
+} from "../services/api";
 
 function formatFeeAmount(fee) {
   if (fee.amount === null || fee.amount === undefined || fee.amount === "") {
@@ -27,8 +20,18 @@ function formatFeeAmount(fee) {
   })}`;
 }
 
-export default function DestinationDetail({ destinationId, onBack }) {
+export default function DestinationDetail({
+  destinationId,
+  onBack,
+  onPlanTrip,
+}) {
   const [destination, setDestination] = useState(null);
+  const [communityGuides, setCommunityGuides] = useState([]);
+  const [ratingsData, setRatingsData] = useState({
+    items: [],
+    summary: { rating_avg: null, rating_count: 0 },
+  });
+  const [heroHidden, setHeroHidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryTick, setRetryTick] = useState(0);
@@ -38,10 +41,24 @@ export default function DestinationDetail({ destinationId, onBack }) {
 
     async function load() {
       try {
-        const item = await fetchDestinationById(destinationId);
+        const [item, guides, ratings] = await Promise.all([
+          fetchDestinationById(destinationId),
+          fetchPublishedGuides(destinationId).catch(() => []),
+          fetchDestinationRatings(destinationId).catch(() => ({
+            items: [],
+            summary: { rating_avg: null, rating_count: 0 },
+          })),
+        ]);
         if (!active) return;
         setError("");
+        setHeroHidden(false);
         setDestination(item);
+        setCommunityGuides(guides);
+        setRatingsData({
+          items: ratings.items || [],
+          summary: item.rating_summary ||
+            ratings.summary || { rating_avg: null, rating_count: 0 },
+        });
       } catch (err) {
         if (!active) return;
         setError(err.message || "Could not load destination details.");
@@ -56,6 +73,8 @@ export default function DestinationDetail({ destinationId, onBack }) {
     };
   }, [destinationId, retryTick]);
 
+  const heroImageUrl = safeExternalUrl(destination?.primary_image?.image_url);
+
   return (
     <section
       aria-labelledby="destination-detail-heading"
@@ -65,6 +84,15 @@ export default function DestinationDetail({ destinationId, onBack }) {
         <button type="button" className="btn-secondary" onClick={onBack}>
           ← Back to destinations
         </button>
+        {destination && onPlanTrip && (
+          <button
+            type="button"
+            className="btn-accent"
+            onClick={() => onPlanTrip(destination.id)}
+          >
+            Plan a trip here →
+          </button>
+        )}
       </div>
 
       {loading && (
@@ -91,6 +119,16 @@ export default function DestinationDetail({ destinationId, onBack }) {
 
       {!loading && !error && destination && (
         <article className="detail-card">
+          {heroImageUrl && !heroHidden && (
+            <img
+              src={heroImageUrl}
+              alt={destination.name}
+              className="detail-hero-img"
+              loading="lazy"
+              onError={() => setHeroHidden(true)}
+            />
+          )}
+
           <header className="detail-header">
             <div>
               <p className="eyebrow">
@@ -102,6 +140,14 @@ export default function DestinationDetail({ destinationId, onBack }) {
               <h2 id="destination-detail-heading">{destination.name}</h2>
             </div>
             <div className="meta-pills">
+              {ratingsData.summary.rating_count > 0 && (
+                <span className="pill rating-pill">
+                  ★ {ratingsData.summary.rating_avg} (
+                  {ratingsData.summary.rating_count}{" "}
+                  {ratingsData.summary.rating_count === 1 ? "review" : "reviews"}
+                  )
+                </span>
+              )}
               {destination.distance_from_nairobi_km != null && (
                 <span className="pill">
                   {destination.distance_from_nairobi_km} km from Nairobi
@@ -240,16 +286,17 @@ export default function DestinationDetail({ destinationId, onBack }) {
 
           <section aria-labelledby="guides-heading" className="detail-section">
             <h3 id="guides-heading">Field Notes &amp; Safety Guides</h3>
-            {destination.guides?.length > 0 ? (
+            {destination.guides?.length > 0 || communityGuides.length > 0 ? (
               <ul className="card-list">
-                {destination.guides.map((guide) => (
-                  <li key={guide.id} className="sub-card">
+                {destination.guides?.map((guide) => (
+                  <li key={`ref-${guide.id}`} className="sub-card">
                     <div className="sub-card-top">
                       <strong>{guide.title}</strong>
                       <span className="tag">{guide.guide_type}</span>
                     </div>
                     <p>{guide.content}</p>
-                    {(guide.verified_at || safeExternalUrl(guide.source_url)) && (
+                    {(guide.verified_at ||
+                      safeExternalUrl(guide.source_url)) && (
                       <p className="subtle-meta">
                         {guide.verified_at
                           ? `Verified ${guide.verified_at}`
@@ -270,10 +317,49 @@ export default function DestinationDetail({ destinationId, onBack }) {
                     )}
                   </li>
                 ))}
+                {communityGuides.map((post) => (
+                  <li key={`post-${post.id}`} className="sub-card">
+                    <div className="sub-card-top">
+                      <strong>{post.title}</strong>
+                      <span className="tag">
+                        Community · {post.guide_type}
+                      </span>
+                    </div>
+                    <p className="subtle-meta">
+                      By {post.author_name || `User #${post.author_id}`}
+                    </p>
+                    <p>{post.content}</p>
+                  </li>
+                ))}
               </ul>
             ) : (
               <p className="subtle-meta">
                 No guides published for this destination yet.
+              </p>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="ratings-heading"
+            className="detail-section"
+          >
+            <h3 id="ratings-heading">Traveller Ratings</h3>
+            {ratingsData.items.length > 0 ? (
+              <ul className="card-list">
+                {ratingsData.items.map((r) => (
+                  <li key={r.id} className="sub-card">
+                    <div className="sub-card-top">
+                      <strong>{r.author_name || "Traveller"}</strong>
+                      <span className="pill rating-pill">★ {r.score} / 5</span>
+                    </div>
+                    {r.comment && <p>{r.comment}</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="subtle-meta">
+                No traveller ratings yet. You can add a rating in Guides &amp;
+                Admin.
               </p>
             )}
           </section>

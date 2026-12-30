@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/useAuth";
 import { api, fetchDestinations } from "../services/api";
 
+const tripIdFromHash = () =>
+  Number(window.location.hash.match(/^#trip-(\d+)$/)?.[1]) || null;
+
 export default function TripBuilder({
   preselectedDestinationId = null,
   initialInviteToken = "",
@@ -10,7 +13,7 @@ export default function TripBuilder({
   const [trips, setTrips] = useState([]);
   const [destinations, setDestinations] = useState([]);
   const [pitstops, setPitstops] = useState([]);
-  const [activeTripId, setActiveTripId] = useState(null);
+  const [activeTripId, setActiveTripId] = useState(tripIdFromHash);
   const [title, setTitle] = useState("");
   const [destinationId, setDestinationId] = useState(
     preselectedDestinationId ? String(preselectedDestinationId) : "",
@@ -22,15 +25,16 @@ export default function TripBuilder({
   const [inviteTokenInput, setInviteTokenInput] = useState(
     initialInviteToken || "",
   );
-  const [lastCreatedToken, setLastCreatedToken] = useState("");
+  const [invite, setInvite] = useState({ tripId: null, token: "" });
   const [selectedPitstopId, setSelectedPitstopId] = useState("");
   const [priceDrafts, setPriceDrafts] = useState({});
   const [loading, setLoading] = useState(Boolean(isAuthenticated));
   const [error, setError] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
 
-  const activeTrip =
-    trips.find((t) => t.id === activeTripId) || trips[0] || null;
+  const activeTrip = trips.find((t) => t.id === activeTripId) || null;
+  const lastCreatedToken =
+    invite.tripId === activeTrip?.id ? invite.token : "";
   const isOwner = Boolean(
     activeTrip &&
     user &&
@@ -56,7 +60,6 @@ export default function TripBuilder({
 
         setError("");
         setTrips(loadedTrips);
-        setActiveTripId((prev) => prev ?? loadedTrips[0]?.id ?? null);
         setDestinations(loadedDests);
         setDestinationId((prev) => {
           if (preselectedDestinationId) {
@@ -81,6 +84,24 @@ export default function TripBuilder({
     };
   }, [isAuthenticated, preselectedDestinationId]);
 
+  useEffect(() => {
+    const sync = () => setActiveTripId(tripIdFromHash());
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  function goToTrip(id) {
+    const url = id ? `#trip-${id}` : window.location.pathname;
+    window.history.pushState(null, "", url);
+    setActiveTripId(id);
+  }
+
+  function showTrip(id) {
+    setError("");
+    setStatusMsg("");
+    goToTrip(id);
+  }
+
   function upsertTrip(updated) {
     setTrips((prev) => {
       const exists = prev.some((t) => t.id === updated.id);
@@ -88,7 +109,7 @@ export default function TripBuilder({
         ? prev.map((t) => (t.id === updated.id ? updated : t))
         : [updated, ...prev];
     });
-    setActiveTripId(updated.id);
+    goToTrip(updated.id);
   }
 
   async function handleCreateTrip(e) {
@@ -121,7 +142,7 @@ export default function TripBuilder({
       await api.delete(`/api/v1/trips/${activeTrip.id}`);
       const remaining = trips.filter((t) => t.id !== activeTrip.id);
       setTrips(remaining);
-      setActiveTripId(remaining[0]?.id ?? null);
+      goToTrip(null);
       setStatusMsg("Trip deleted.");
     } catch (err) {
       setError(err.message || "Failed to delete trip.");
@@ -141,24 +162,13 @@ export default function TripBuilder({
         },
       );
       const token = data.data?.token || "";
-      setLastCreatedToken(token);
+      setInvite({ tripId: activeTrip.id, token });
       setInviteEmail("");
       setStatusMsg("Invite token generated.");
     } catch (err) {
       setError(err.message || "Failed to create invite.");
     }
   }
-
-  // async function handleCopyInviteLink() {
-  //   if (!lastCreatedToken) return;
-  //   const shareUrl = `${window.location.origin}/?invite=${encodeURIComponent(lastCreatedToken)}`;
-  //   try {
-  //     await navigator.clipboard.writeText(shareUrl);
-  //     setStatusMsg("Invite link copied to clipboard.");
-  //   } catch {
-  //     setStatusMsg(`Share link: ${shareUrl}`);
-  //   }
-  // }
 
   async function handleCopyInviteLink() {
     if (!lastCreatedToken) return;
@@ -272,7 +282,18 @@ export default function TripBuilder({
   return (
     <section aria-labelledby="trip-builder-heading" className="detail-view">
       <div className="detail-card">
-        <h2 id="trip-builder-heading">Group Trip Builder</h2>
+        <h2 id="trip-builder-heading">
+          {activeTrip ? activeTrip.title : "Group Trip Builder"}
+        </h2>
+        {activeTrip && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => showTrip(null)}
+          >
+            Back to all trips
+          </button>
+        )}
 
         {loading && (
           <p role="status" aria-live="polite" className="subtle-meta">
@@ -292,6 +313,8 @@ export default function TripBuilder({
           </p>
         )}
 
+        {!activeTrip && (
+          <>
         <form onSubmit={handleCreateTrip} className="filter-bar">
           <div className="field">
             <label htmlFor="trip-title">Trip Title</label>
@@ -376,30 +399,37 @@ export default function TripBuilder({
         </form>
 
         {trips.length > 0 && (
-          <div className="field">
-            <label htmlFor="select-active-trip">Your Trips</label>
-            <select
-              id="select-active-trip"
-              value={activeTrip?.id || ""}
-              onChange={(e) => setActiveTripId(Number(e.target.value))}
-            >
+          <div className="detail-section">
+            <h3>Your trips</h3>
+            <ul className="card-list">
               {trips.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title} ({t.start_date} → {t.end_date})
-                </option>
+                <li key={t.id} className="sub-card">
+                  <div className="sub-card-top">
+                    <span>
+                      <strong>{t.title}</strong>, {t.destination_name},{" "}
+                      {t.start_date} to {t.end_date}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => showTrip(t.id)}
+                    >
+                      Open trip
+                    </button>
+                  </div>
+                </li>
               ))}
-            </select>
+            </ul>
           </div>
+        )}
+          </>
         )}
 
         {activeTrip && (
           <div className="detail-section">
             <div className="detail-header">
               <div>
-                <h3>
-                  {activeTrip.title} —{" "}
-                  {activeTrip.destination_name || "Destination"}
-                </h3>
+                <h3>{activeTrip.destination_name || "Destination"}</h3>
                 <p className="subtle-meta">
                   Dates: {activeTrip.start_date} to {activeTrip.end_date} ·
                   Tier: {activeTrip.visitor_category} · Members:{" "}

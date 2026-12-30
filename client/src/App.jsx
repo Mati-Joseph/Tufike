@@ -38,7 +38,9 @@ export default function App() {
   const { isAuthenticated, user, logout } = useAuth();
   const [initialInviteToken] = useState(getInitialInviteToken);
   const [activeTab, setActiveTab] = useState(() =>
-    getInitialInviteToken() ? "trips" : "catalog",
+    getInitialInviteToken() || window.location.hash.startsWith("#trip-")
+      ? "trips"
+      : "catalog",
   );
   const [counties, setCounties] = useState([]);
   const [categories, setCategories] = useState([]);

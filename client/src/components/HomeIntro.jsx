@@ -1,6 +1,10 @@
 import { LANDSCAPE_PHOTO, PHOTO_NOTES } from "../data/homePhotos";
 
-export default function HomeIntro({ destinationCount, countyCount, onPlanTrip }) {
+export default function HomeIntro({
+  destinationCount,
+  countyCount,
+  onPlanTrip,
+}) {
   return (
     <section className="home-intro" aria-labelledby="home-title">
       <div className="home-intro-copy">
@@ -13,9 +17,9 @@ export default function HomeIntro({ destinationCount, countyCount, onPlanTrip })
           For the days you want to get out
         </p>
         <h2 id="home-title">
-          Find your
+          Find your next
           <br />
-          <span>Kenya.</span>
+          <span>Destination.</span>
         </h2>
         <p className="home-lede">
           Compare places and listed fees, then make a trip plan your whole crew
@@ -38,7 +42,10 @@ export default function HomeIntro({ destinationCount, countyCount, onPlanTrip })
             <strong>{countyCount || "—"}</strong>
             <span>counties covered</span>
           </div>
-          <p>Fees vary by visitor type. Check with the managing authority before travel.</p>
+          <p>
+            Fees vary by visitor type. Check with the managing authority before
+            travel.
+          </p>
         </div>
       </div>
 
@@ -55,7 +62,10 @@ export default function HomeIntro({ destinationCount, countyCount, onPlanTrip })
         </figure>
         <div className="home-photo-notes" aria-label="More Kenyan landscapes">
           {PHOTO_NOTES.map((photo) => (
-            <figure className={`photo-note photo-note-${photo.tone}`} key={photo.title}>
+            <figure
+              className={`photo-note photo-note-${photo.tone}`}
+              key={photo.title}
+            >
               <img src={photo.src} alt={photo.alt} loading="lazy" />
               <figcaption>
                 <span>{photo.title}</span>

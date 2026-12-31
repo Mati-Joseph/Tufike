@@ -863,6 +863,13 @@ th {
   align-items: center;
   gap: 10px;
   color: var(--text);
+  text-decoration: none;
+}
+
+.brand-lockup:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 .brand-name {

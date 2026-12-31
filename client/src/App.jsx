@@ -163,14 +163,14 @@ export default function App() {
     <div className="app-shell" data-theme={theme}>
       <header className="site-header">
         <div className="header-inner">
-          <div className="brand-lockup" aria-label="Tufike Kenya trip planner">
+          <a className="brand-lockup" href="/" aria-label="Tufike home">
             <span className="kenya-mark brand-mark" aria-hidden="true">
               <i />
               <i />
               <i />
             </span>
             <h1 className="brand-name">Tufike</h1>
-          </div>
+          </a>
           <nav className="site-nav" aria-label="Primary navigation">
             <button
               type="button"
@@ -291,6 +291,7 @@ export default function App() {
               <HomeIntro
                 destinationCount={pagination.total}
                 countyCount={counties.length}
+                onPlanTrip={() => setActiveTab("trips")}
               />
               <div className="explore-heading">
                 <div>

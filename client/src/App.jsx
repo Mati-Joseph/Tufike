@@ -4,9 +4,12 @@ import AccountPanel from "./components/AccountPanel";
 import AuthDialog from "./components/AuthDialog";
 import DestinationDetail from "./components/DestinationDetail";
 import GuidesAndAdminPanel from "./components/GuidesAndAdminPanel";
+import HomeIntro from "./components/HomeIntro";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ThemeToggle from "./components/ThemeToggle";
 import TripBuilder from "./components/TripBuilder";
 import { useAuth } from "./context/useAuth";
+import { DESTINATION_PHOTOS } from "./data/homePhotos";
 import {
   fetchCategories,
   fetchCounties,
@@ -35,6 +38,18 @@ function getInitialInviteToken() {
   }
 }
 
+function getInitialTheme() {
+  try {
+    const savedTheme = window.localStorage.getItem("tufike-theme");
+    if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  } catch {
+    return "light";
+  }
+}
+
 export default function App() {
   const { isAuthenticated, user, logout } = useAuth();
   const [initialInviteToken] = useState(getInitialInviteToken);
@@ -44,6 +59,7 @@ export default function App() {
       : "catalog",
   );
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [theme, setTheme] = useState(getInitialTheme);
   const [counties, setCounties] = useState([]);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
@@ -133,13 +149,27 @@ export default function App() {
     setActiveTab("trips");
   }
 
+  function toggleTheme() {
+    const nextTheme = theme === "light" ? "dark" : "light";
+    setTheme(nextTheme);
+    try {
+      window.localStorage.setItem("tufike-theme", nextTheme);
+    } catch {
+      // Theme still changes for this visit if storage is unavailable.
+    }
+  }
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       <header className="site-header">
         <div className="header-inner">
-          <div>
-            <p className="brand-kicker">TUFIKE · Kenya Trip Planner</p>
-            <h1>Explore Destinations, Fees &amp; Routes</h1>
+          <div className="brand-lockup" aria-label="Tufike Kenya trip planner">
+            <span className="kenya-mark brand-mark" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <h1 className="brand-name">Tufike</h1>
           </div>
           <nav className="site-nav" aria-label="Primary navigation">
             <button
@@ -207,6 +237,7 @@ export default function App() {
                 Sign In
               </button>
             )}
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </nav>
         </div>
       </header>
@@ -258,7 +289,20 @@ export default function App() {
             />
           ) : (
             <>
+              <HomeIntro
+                destinationCount={pagination.total}
+                countyCount={counties.length}
+                onPlanTrip={() => setActiveTab("trips")}
+              />
+              <div className="explore-heading">
+                <div>
+                  <p className="home-eyebrow">The directory</p>
+                  <h2>Choose your next stop</h2>
+                </div>
+                <p>Search by place, county, activity, or listed fee.</p>
+              </div>
               <form
+                id="explore"
                 className="filter-bar"
                 aria-label="Filter destinations"
                 onSubmit={(e) => {
@@ -434,15 +478,17 @@ export default function App() {
 
                   <div className="cards-grid">
                     {destinations.map((dest) => {
-                      const thumbUrl = safeExternalUrl(
+                      const apiThumbUrl = safeExternalUrl(
                         dest.primary_image?.image_url,
                       );
+                      const curatedPhoto = DESTINATION_PHOTOS[dest.slug];
+                      const thumbUrl = apiThumbUrl || curatedPhoto?.src;
                       return (
                         <article key={dest.id} className="dest-card">
                           {thumbUrl && !brokenImages[dest.id] && (
                             <img
                               src={thumbUrl}
-                              alt={dest.name}
+                              alt={curatedPhoto?.alt || dest.name}
                               className="card-thumb"
                               loading="lazy"
                               onError={() =>
@@ -452,6 +498,16 @@ export default function App() {
                                 }))
                               }
                             />
+                          )}
+                          {curatedPhoto &&
+                            !apiThumbUrl &&
+                            thumbUrl &&
+                            !brokenImages[dest.id] && (
+                            <p className="card-image-credit">
+                              Photo: <a href={curatedPhoto.source} target="_blank" rel="noreferrer">
+                                {curatedPhoto.credit}
+                              </a>
+                            </p>
                           )}
                           <div className="card-meta-top">
                             <span>{dest.county?.name || "Kenya"}</span>

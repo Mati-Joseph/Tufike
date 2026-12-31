@@ -62,6 +62,7 @@ export default function App() {
   const [counties, setCounties] = useState([]);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [searchDraft, setSearchDraft] = useState("");
   const [destinations, setDestinations] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -130,7 +131,19 @@ export default function App() {
   function resetFilters() {
     setLoading(true);
     setFilters(INITIAL_FILTERS);
+    setSearchDraft("");
   }
+
+  const hasActiveFilters = Boolean(
+    filters.q ||
+      filters.county ||
+      filters.category ||
+      filters.visitor_category ||
+      filters.min_price ||
+      filters.max_price ||
+      filters.sort !== INITIAL_FILTERS.sort ||
+      searchDraft !== filters.q,
+  );
 
   function triggerRetry() {
     setLoading(true);
@@ -290,120 +303,142 @@ export default function App() {
                 id="explore"
                 className="filter-bar"
                 aria-label="Filter destinations"
+                aria-busy={loading}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  triggerRetry();
+                  const query = searchDraft.trim();
+                  if (query === filters.q) {
+                    triggerRetry();
+                  } else {
+                    updateFilter("q", query);
+                  }
                 }}
               >
-                <div className="field field-grow">
-                  <label htmlFor="filter-q">Search</label>
-                  <input
-                    id="filter-q"
-                    type="search"
-                    placeholder="Destination name or keyword…"
-                    value={filters.q}
-                    onChange={(e) => updateFilter("q", e.target.value)}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="filter-county">County</label>
-                  <select
-                    id="filter-county"
-                    value={filters.county}
-                    onChange={(e) => updateFilter("county", e.target.value)}
-                  >
-                    <option value="">All counties</option>
-                    {counties.map((c) => (
-                      <option key={c.id ?? c.slug} value={c.slug}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="filter-category">Category</label>
-                  <select
-                    id="filter-category"
-                    value={filters.category}
-                    onChange={(e) => updateFilter("category", e.target.value)}
-                  >
-                    <option value="">All categories</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id ?? cat.slug} value={cat.slug}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="filter-visitor">Visitor Tier</label>
-                  <select
-                    id="filter-visitor"
-                    value={filters.visitor_category}
-                    onChange={(e) =>
-                      updateFilter("visitor_category", e.target.value)
-                    }
-                  >
-                    <option value="">Any visitor</option>
-                    <option value="citizen">Citizen</option>
-                    <option value="resident">Resident</option>
-                    <option value="non_resident">Non-resident</option>
-                  </select>
-                </div>
-
-                <div className="field field-sm">
-                  <label htmlFor="filter-min-price">Min Fee (KES)</label>
-                  <input
-                    id="filter-min-price"
-                    type="number"
-                    min="0"
-                    step="50"
-                    placeholder="0"
-                    value={filters.min_price}
-                    onChange={(e) => updateFilter("min_price", e.target.value)}
-                  />
-                </div>
-
-                <div className="field field-sm">
-                  <label htmlFor="filter-max-price">Max Fee (KES)</label>
-                  <input
-                    id="filter-max-price"
-                    type="number"
-                    min="0"
-                    step="50"
-                    placeholder="Any"
-                    value={filters.max_price}
-                    onChange={(e) => updateFilter("max_price", e.target.value)}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="filter-sort">Sort By</label>
-                  <select
-                    id="filter-sort"
-                    value={filters.sort}
-                    onChange={(e) => updateFilter("sort", e.target.value)}
-                  >
-                    <option value="name">Name (A–Z)</option>
-                    <option value="-name">Name (Z–A)</option>
-                    <option value="price">Lowest fee first</option>
-                    <option value="-price">Highest fee first</option>
-                    <option value="distance">Closest to Nairobi</option>
-                    <option value="-distance">Farthest from Nairobi</option>
-                  </select>
-                </div>
-
-                <div className="field field-actions">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={resetFilters}
-                  >
-                    Reset
+                <div
+                  className={`filter-search-row${hasActiveFilters ? " has-reset" : ""}`}
+                >
+                  <div className="field filter-search-field">
+                    <label htmlFor="filter-q">Search destinations</label>
+                    <input
+                      id="filter-q"
+                      type="search"
+                      placeholder="Place, county, activity…"
+                      value={searchDraft}
+                      onChange={(e) => setSearchDraft(e.target.value)}
+                    />
+                  </div>
+                  <button className="btn-primary filter-submit" type="submit">
+                    Search
                   </button>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="btn-secondary filter-reset"
+                      onClick={resetFilters}
+                    >
+                      Reset filters
+                    </button>
+                  )}
+                </div>
+
+                <div className="filter-options">
+                  <div className="field">
+                    <label htmlFor="filter-county">County</label>
+                    <select
+                      id="filter-county"
+                      value={filters.county}
+                      onChange={(e) => updateFilter("county", e.target.value)}
+                    >
+                      <option value="">All counties</option>
+                      {counties.map((c) => (
+                        <option key={c.id ?? c.slug} value={c.slug}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="filter-category">Category</label>
+                    <select
+                      id="filter-category"
+                      value={filters.category}
+                      onChange={(e) => updateFilter("category", e.target.value)}
+                    >
+                      <option value="">All categories</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id ?? cat.slug} value={cat.slug}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="filter-visitor">Visitor tier</label>
+                    <select
+                      id="filter-visitor"
+                      value={filters.visitor_category}
+                      onChange={(e) =>
+                        updateFilter("visitor_category", e.target.value)
+                      }
+                    >
+                      <option value="">Any visitor</option>
+                      <option value="citizen">Citizen</option>
+                      <option value="resident">Resident</option>
+                      <option value="non_resident">Non-resident</option>
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="filter-sort">Sort by</label>
+                    <select
+                      id="filter-sort"
+                      value={filters.sort}
+                      onChange={(e) => updateFilter("sort", e.target.value)}
+                    >
+                      <option value="name">Name (A–Z)</option>
+                      <option value="-name">Name (Z–A)</option>
+                      <option value="price">Lowest fee first</option>
+                      <option value="-price">Highest fee first</option>
+                      <option value="distance">Closest to Nairobi</option>
+                      <option value="-distance">Farthest from Nairobi</option>
+                    </select>
+                  </div>
+
+                  <fieldset className="fee-range-field">
+                    <legend>Fee range (KES)</legend>
+                    <div className="fee-range-inputs">
+                      <label htmlFor="filter-min-price">
+                        Min
+                        <input
+                          id="filter-min-price"
+                          type="number"
+                          min="0"
+                          step="50"
+                          placeholder="0"
+                          value={filters.min_price}
+                          onChange={(e) =>
+                            updateFilter("min_price", e.target.value)
+                          }
+                        />
+                      </label>
+                      <label htmlFor="filter-max-price">
+                        Max
+                        <input
+                          id="filter-max-price"
+                          type="number"
+                          min="0"
+                          step="50"
+                          placeholder="Any"
+                          value={filters.max_price}
+                          onChange={(e) =>
+                            updateFilter("max_price", e.target.value)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
                 </div>
               </form>
 
@@ -457,8 +492,22 @@ export default function App() {
               {!loading && !error && destinations.length > 0 && (
                 <>
                   <div className="results-summary" aria-live="polite">
-                    Showing <strong>{destinations.length}</strong> of{" "}
-                    <strong>{pagination.total}</strong> destinations
+                    {destinations.length === pagination.total ? (
+                      <>
+                        Showing all <strong>{pagination.total}</strong>{" "}
+                        {pagination.total === 1 ? "destination" : "destinations"}
+                      </>
+                    ) : (
+                      <>
+                        Showing{" "}
+                        <strong>
+                          {(pagination.page - 1) * pagination.per_page + 1}–
+                          {(pagination.page - 1) * pagination.per_page +
+                            destinations.length}
+                        </strong>{" "}
+                        of <strong>{pagination.total}</strong> destinations
+                      </>
+                    )}
                   </div>
 
                   <div className="cards-grid">

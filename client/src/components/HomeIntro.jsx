@@ -13,9 +13,8 @@ export default function HomeIntro({ destinationCount, countyCount, onPlanTrip })
           For the days you want to get out
         </p>
         <h2 id="home-title">
-          Find your
-          <br />
-          <span>Kenya.</span>
+          <span className="home-title-line">Find your next</span>
+          <span className="home-title-accent">Destination.</span>
         </h2>
         <p className="home-lede">
           Compare places and listed fees, then make a trip plan your whole crew

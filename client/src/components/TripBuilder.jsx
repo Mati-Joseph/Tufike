@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/useAuth";
 import { api, fetchDestinations } from "../services/api";
+import GuestTripPlanner from "./GuestTripPlanner";
 
 const tripIdFromHash = () =>
   Number(window.location.hash.match(/^#trip-(\d+)$/)?.[1]) || null;
 
 export default function TripBuilder({
+  onRequestSignIn,
   preselectedDestinationId = null,
   initialInviteToken = "",
 }) {
@@ -266,12 +268,16 @@ export default function TripBuilder({
 
   if (!isAuthenticated) {
     return (
-      <div className="state-box">
-        <p>
-          Sign in above to create trips, invite group members, and plan
-          activities.
-        </p>
-      </div>
+      <section aria-labelledby="trip-builder-heading" className="detail-view">
+        <div className="detail-card">
+          <h2 id="trip-builder-heading">Plan a trip</h2>
+          {initialInviteToken && <p>Sign in to accept your trip invite.</p>}
+          <GuestTripPlanner
+            initialDestinationId={preselectedDestinationId}
+            onRequestSignIn={onRequestSignIn}
+          />
+        </div>
+      </section>
     );
   }
 
@@ -315,6 +321,7 @@ export default function TripBuilder({
 
         {!activeTrip && (
           <>
+        <GuestTripPlanner signedIn onSaved={upsertTrip} />
         <form onSubmit={handleCreateTrip} className="filter-bar">
           <div className="field">
             <label htmlFor="trip-title">Trip Title</label>

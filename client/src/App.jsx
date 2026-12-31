@@ -5,7 +5,6 @@ import AuthDialog from "./components/AuthDialog";
 import DestinationDetail from "./components/DestinationDetail";
 import GuidesAndAdminPanel from "./components/GuidesAndAdminPanel";
 import HomeIntro from "./components/HomeIntro";
-import ProtectedRoute from "./components/ProtectedRoute";
 import ThemeToggle from "./components/ThemeToggle";
 import TripBuilder from "./components/TripBuilder";
 import { useAuth } from "./context/useAuth";
@@ -258,25 +257,12 @@ export default function App() {
             </div>
           ))}
         {activeTab === "trips" && (
-          <ProtectedRoute
-            fallback={
-              <div className="state-box">
-                <p>Sign in to plan and share a trip.</p>
-                <button
-                  className="btn-primary"
-                  onClick={() => setAuthModalOpen(true)}
-                  type="button"
-                >
-                  Sign in
-                </button>
-              </div>
-            }
-          >
-            <TripBuilder
-              preselectedDestinationId={plannedDestinationId}
-              initialInviteToken={initialInviteToken}
-            />
-          </ProtectedRoute>
+          <TripBuilder
+            key={user?.id ?? "guest"}
+            onRequestSignIn={() => setAuthModalOpen(true)}
+            preselectedDestinationId={plannedDestinationId}
+            initialInviteToken={initialInviteToken}
+          />
         )}
         {activeTab === "guides" && <GuidesAndAdminPanel />}
         {activeTab === "catalog" &&

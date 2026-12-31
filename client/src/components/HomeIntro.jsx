@@ -1,6 +1,6 @@
 import { LANDSCAPE_PHOTO, PHOTO_NOTES } from "../data/homePhotos";
 
-export default function HomeIntro({ destinationCount, countyCount, onPlanTrip }) {
+export default function HomeIntro({ destinationCount, countyCount }) {
   return (
     <section className="home-intro" aria-labelledby="home-title">
       <div className="home-intro-copy">
@@ -25,9 +25,6 @@ export default function HomeIntro({ destinationCount, countyCount, onPlanTrip })
           <a className="btn-primary home-browse" href="#explore">
             Explore destinations <span aria-hidden="true">↘</span>
           </a>
-          <button className="btn-secondary" type="button" onClick={onPlanTrip}>
-            Build a trip
-          </button>
         </div>
         <div className="home-facts" aria-label="Tufike directory summary">
           <div>

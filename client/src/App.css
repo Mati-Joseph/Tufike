@@ -901,13 +901,53 @@ th {
 }
 
 .site-nav {
-  gap: 6px;
+  gap: 8px;
 }
 
 .site-nav > button,
 .nav-user > button {
   min-height: 40px;
   padding-inline: 14px;
+}
+
+.site-nav > .nav-item {
+  position: relative;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.site-nav > .nav-item:hover {
+  color: var(--text);
+}
+
+.site-nav > .nav-item[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.site-nav > .nav-item[aria-pressed="true"]::after {
+  position: absolute;
+  right: 10px;
+  bottom: 2px;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+}
+
+.site-nav > .nav-item:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .theme-toggle {
@@ -1343,7 +1383,7 @@ th {
 }
 
 @media (max-width: 460px) {
-  .site-nav > button,
+  .site-nav > button:not(.nav-item),
   .nav-user > button {
     min-height: 38px;
     padding-inline: 10px;

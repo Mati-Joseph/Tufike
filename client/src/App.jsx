@@ -174,9 +174,8 @@ export default function App() {
           <nav className="site-nav" aria-label="Primary navigation">
             <button
               type="button"
-              className={
-                activeTab === "catalog" ? "btn-primary" : "btn-secondary"
-              }
+              className="nav-item"
+              aria-pressed={activeTab === "catalog"}
               onClick={() => {
                 if (activeTab !== "catalog" || selectedId !== null) {
                   setLoading(true);
@@ -189,19 +188,19 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={activeTab === "trips" ? "btn-primary" : "btn-secondary"}
+              className="nav-item"
+              aria-pressed={activeTab === "trips"}
               onClick={() => setActiveTab("trips")}
             >
-              Trip Builder
+              Trips
             </button>
             <button
               type="button"
-              className={
-                activeTab === "guides" ? "btn-primary" : "btn-secondary"
-              }
+              className="nav-item"
+              aria-pressed={activeTab === "guides"}
               onClick={() => setActiveTab("guides")}
             >
-              Guides &amp; Admin
+              Guides
             </button>
             {isAuthenticated ? (
               <div className="nav-user">
@@ -292,7 +291,6 @@ export default function App() {
               <HomeIntro
                 destinationCount={pagination.total}
                 countyCount={counties.length}
-                onPlanTrip={() => setActiveTab("trips")}
               />
               <div className="explore-heading">
                 <div>
